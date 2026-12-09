@@ -1,0 +1,1146 @@
+// Portfolio shell: icon rail, full-page portfolio, and a resizable side drawer
+// for the AI chat (stub), search and project pages. Plus light/dark theme.
+import { profile, projects, gallery, pages, writing } from './content.js';
+import { ask } from './chat.js';
+import { initGlass } from './glass.js';
+import { initSidebarPane } from './glasspop.js';
+import { initHoverCard } from './hovercard.js';
+import { playIntro } from './intro.js';
+import { initCardLab } from './cardlab.js';
+import { initCrosshairLab } from './crosshair.js';
+import { COMPONENTS, BUILDER, initBuilderLab, broadcastTheme, labs, pending, customThumb, customStage, escapeClose, store as labStore, ROBOT } from './complab.js';
+import { renderBrowse, initBrowse, mountAgentPill, playDither, playDitherWave } from './browse.js';
+import { cardPreview, cardThumb } from './cardlab.js';
+import { initMenus } from './menu.js';
+import { crosshairPreview, crosshairThumb } from './crosshair.js';
+import { initPopoutLab, popoutPreview, popoutThumb } from './popout.js';
+import { initFlamingLab, flamingPreview, flamingThumb } from './flaming.js';
+import { KIT, kitDef } from './kit/index.js';
+import { initKitLab, kitPreview, kitThumb } from './kit/lab.js';
+import { sidebarComposer, initSidebarComposer } from './composer.js';
+import { gsap } from './vendor/gsap.js';
+import { initGallery } from './gallery.js';
+import { initColorPicker } from './colorpick.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (name, extra = '') => `<span class="msr ${extra}" aria-hidden="true">${name}</span>`;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } },
+};
+
+// Social logos from Bootstrap Icons 1.11.3 (MIT): twitter-x, github, linkedin.
+const BRANDS = {
+  x: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M12.6.75h2.454l-5.36 6.142L16 15.25h-4.937l-3.867-5.07-4.425 5.07H.316l5.733-6.57L0 .75h5.063l3.495 4.633L12.601.75Zm-.86 13.028h1.36L4.323 2.145H2.865z"/></svg>',
+  github: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>',
+  linkedin: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854zm4.943 12.248V6.169H2.542v7.225zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248S2.4 3.226 2.4 3.934c0 .694.521 1.248 1.327 1.248zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016l.016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225z"/></svg>',
+};
+
+// ---------------------------------------------------------------------------
+// Content renderers
+// ---------------------------------------------------------------------------
+// profile photo if one is set, otherwise initials
+function avatarInner() {
+  return profile.photo ? `<img src="${esc(profile.photo)}" alt="${esc(profile.name)}" draggable="false" />` : esc(profile.initials);
+}
+// a project's favicon when it has one, otherwise its coloured icon tile
+function projThumb(p) {
+  return p.logo ? `<span class="thumb logo"><img src="${esc(p.logo)}" alt="" draggable="false" /></span>` : thumb(p.tint, p.icon);
+}
+// the preview over a project row: the project's `image`,
+// or until there is one, a cover made from its colours and logo
+function projCover(p) {
+  if (p.image) return `<img src="${esc(p.image)}" alt="" draggable="false" />`;
+  return `<span class="hc-cover" style="--t1:${p.tint[0]};--t2:${p.tint[1]}">${p.logo ? `<img src="${esc(p.logo)}" alt="" draggable="false" />` : icon(p.icon)}<b>${esc(p.title)}</b></span>`;
+}
+function thumb(tint, ic, cls = '') {
+  return `<span class="thumb ${cls}" style="--t1:${tint[0]};--t2:${tint[1]}">${icon(ic)}</span>`;
+}
+// a hyphenated word in the headline ("micro-interactions") never splits across lines
+const keepHyphens = (text) => esc(text).replace(/\S+-\S+/g, '<span class="nowrap">$&</span>');
+function renderIntro() {
+  return `
+  <section class="sec intro" data-sec="about">
+    <h1 class="headline big"><span>${keepHyphens(profile.lead)}</span> <span class="muted">${keepHyphens(profile.rest)}</span></h1>
+    <div class="cta-row" data-sec="contact">
+      <a class="pill solid go-pill" href="mailto:${esc(profile.email)}" title="${esc(profile.email)}">Contact me${icon('arrow_outward', 'gh-go')}</a>
+      ${profile.links.map((l) => `<a class="circle brand gh-link" data-brand="${esc(l.brand)}" href="${esc(l.url)}" target="_blank" rel="noopener" aria-label="${esc(l.label)}" title="${esc(l.label)}">${BRANDS[l.brand] || icon('link')}${icon('arrow_outward', 'gh-go')}</a>`).join('')}
+    </div>
+    <p class="email-line">${icon('alternate_email')}<span>${esc(profile.email)}</span></p>
+  </section>`;
+}
+const projRow = (p, i) => `
+        <li><a class="row link project-row" href="#/${slug(p)}" data-project="${i}">
+          ${projThumb(p)}
+          <span class="row-main">
+            <span class="project-title-line"><b data-preview-anchor>${esc(p.title)}</b>${p.role ? `<span class="project-role">${esc(p.role)}</span>` : ''}</span>
+            <small>${esc(p.blurb)}</small>
+            ${p.years || p.location ? `<span class="project-facts">${[p.years, p.location].filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('')}</span>` : ''}
+          </span>
+          ${icon('chevron_right', 'row-go')}
+        </a></li>`;
+function renderProjects() {
+  return `
+  <section class="sec" data-sec="projects">
+    <header class="sec-head"><h2>Projects</h2>${profile.resume ? `<a class="pill ghost" data-act="download" href="${esc(profile.resume)}" download>${icon('download')}Download</a>` : ''}</header>
+    <ul class="list project-list">${projects.map(projRow).join('')}
+    </ul>
+  </section>`;
+}
+// a project's links, facts and write-up
+function projectBody(p) {
+  return `
+    <div class="pp-actions">
+      ${p.wordmark ? `<a class="circle brand gh-link wm-link" ${p.url ? `href="${esc(p.url)}" target="_blank" rel="noopener"` : 'tabindex="0"'} aria-label="Visit ${esc(p.title)}" title="Visit ${esc(p.title)}"><span class="wordmark" style="--wm:url('../${esc(p.wordmark)}')"></span>${icon('arrow_outward', 'gh-go')}</a>`
+        : p.url ? `<a class="pill solid" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)} ${icon('arrow_outward')}</a>` : ''}
+      ${p.github ? `<a class="circle brand gh-link" href="${esc(p.github)}" target="_blank" rel="noopener" aria-label="${esc(p.title)} on GitHub" title="${esc(p.title)} on GitHub">${BRANDS.github}${icon('arrow_outward', 'gh-go')}</a>` : ''}
+    </div>
+    <dl class="pp-facts">
+      ${p.role ? `<div><dt>Role</dt><dd>${esc(p.role)}</dd></div>` : ''}
+      ${p.years ? `<div><dt>When</dt><dd>${esc(p.years)}</dd></div>` : ''}
+      ${p.location ? `<div><dt>Location</dt><dd>${esc(p.location)}</dd></div>` : ''}
+    </dl>
+    <div class="pp-about">${(p.about || [p.blurb]).map((t) => `<p>${esc(t)}</p>`).join('')}</div>`;
+}
+// Hero: logo/mark starts in the frame and crossfades to the project image when one exists.
+function projHero(p) {
+  const mark = p.logo
+    ? `<img class="pp-hero-logo" src="${esc(p.logo)}" alt="" draggable="false" />`
+    : `<span class="pp-hero-mark" style="--t1:${p.tint[0]};--t2:${p.tint[1]}">${icon(p.icon)}</span>`;
+  const shot = p.image
+    ? `<img class="pp-hero-shot" src="${esc(p.image)}" alt="${esc(p.title)}" draggable="false" />`
+    : '';
+  return `<figure class="pp-hero${p.image ? ' has-shot' : ''}"><span class="pp-hero-media">${mark}${shot}</span></figure>`;
+}
+// Project page body only — other projects live in the sticky bottom-left dock.
+function renderProjectPage(i) {
+  const p = projects[i];
+  return `
+  <section class="sec intro" data-sec="about">
+    ${projHero(p)}
+    <h1 class="headline big"><span>${esc(p.title)}.</span> <span class="muted">${esc(p.blurb)}</span></h1>
+    ${projectBody(p)}
+  </section>
+  ${renderFooter()}`;
+}
+const dockRow = (p, i) => `
+  <li><a class="project-dock-item" href="#/${slug(p)}" data-project="${i}">
+    ${projThumb(p)}
+    <span class="project-dock-copy"><b>${esc(p.title)}</b></span>
+  </a></li>`;
+function renderProjectDock(active) {
+  return `<ul class="project-dock-list">${projects.map((p, i) => (i === active ? '' : dockRow(p, i))).join('')}</ul>`;
+}
+function renderGallery() {
+  return `
+  <section class="home-gallery" aria-labelledby="gallery-heading">
+    <header class="sec-head">
+      <h2 id="gallery-heading">Random Gallery</h2>
+      <button type="button" class="pill ghost" data-shuffle-gallery>${icon('shuffle')}Random</button>
+    </header>
+    <div class="masonry-grid">
+      ${gallery.map((photo) => `
+        <button class="masonry-photo" type="button" aria-label="View photo by ${esc(photo.credit)}">
+          <span class="masonry-media">
+            <img src="${esc(photo.src)}" width="${photo.width}" height="${photo.height}" alt="" loading="lazy" decoding="async">
+            <span class="masonry-credit" aria-hidden="true">${esc(photo.credit)}</span>
+          </span>
+        </button>`).join('')}
+    </div>
+  </section>`;
+}
+// Component cards are flat grey tiles in a two-column wall: the live component fills the tile and
+// two small labels sit in its top corners. Each component has its own shape, so the columns stagger.
+const TILE_RATIO = { 'holo-card': '4 / 5', crosshair: '4 / 3', 'radial-pop-out': '1 / 1', 'flaming-dollar': '4 / 3', ...Object.fromEntries(KIT.map((d) => [d.id, d.ratio || '4 / 3'])) };
+function componentTile(c, tag = 'a') {
+  const attrs = tag === 'a' ? `href="#/components/${esc(c.id)}"` : 'tabindex="0" role="link"';
+  return `<${tag} class="comp-card comp-tile" ${attrs} data-component="${esc(c.id)}" aria-label="Open ${esc(c.name)}" style="--tile-ratio:${TILE_RATIO[c.id] || '1 / 1'}">
+    <div class="cc-stage" data-preview="${esc(c.id)}"></div>
+    <span class="tile-label tl" aria-hidden="true">${esc(c.name)}</span>
+    <span class="tile-label tr" aria-hidden="true">${esc(c.category)}</span>
+  </${tag}>`;
+}
+
+function renderCardLab() {
+  return `<section class="sec comps" data-sec="cards" aria-labelledby="home-components-heading">
+    <header class="sec-head home-components-head">
+      <h2 id="home-components-heading" aria-description="${COMPONENTS.length} demos">Interactive components<span class="home-components-count" aria-hidden="true">${COMPONENTS.length}</span></h2>
+      <a class="home-components-all" href="#/components" data-component="components" aria-label="View all interactive components">View all${icon('arrow_forward')}</a>
+    </header>
+    <div class="comp-grid">${COMPONENTS.map((c) => componentTile(c)).join('')}</div>
+  </section>`;
+}
+
+const compCardHTML = (c) => componentTile(c, 'article');
+function renderFooter() {
+  return `
+  <footer class="sec foot">
+    <div><h3>Pages</h3>${pages.map((p) => `<button class="foot-link" data-goto="${p.view}">${esc(p.label)}</button>`).join('')}</div>
+    <div><h3>Elsewhere</h3>${profile.links.map((l) => `<a class="foot-link" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div>
+  </footer>`;
+}
+const allSections = () => renderIntro() + renderProjects() + renderCardLab() + renderGallery() + renderFooter();
+
+// ---------------------------------------------------------------------------
+// Layout skeleton
+// ---------------------------------------------------------------------------
+const COMPONENTS_MARK = `<svg class="rail-mark rail-comps" viewBox="0 0 24 24" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect class="rail-comps-a" x="3.5" y="3.5" width="7" height="7" rx="2" />
+      <circle class="rail-comps-b" cx="17" cy="7" r="3.5" />
+      <rect class="rail-comps-c" x="3.5" y="13.5" width="7" height="7" rx="2" />
+      <rect class="rail-comps-d" x="13.5" y="13.5" width="7" height="7" rx="2" />
+    </g>
+  </svg>`;
+
+// closed book in the rail; the front cover flips open on hover and closes on leave
+const BOOK_MARK = `<svg class="rail-mark rail-book" viewBox="0 0 24 24" aria-hidden="true">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+      <path class="rail-book-back" fill="none" d="M5.5 4.25h11.2a1.75 1.75 0 0 1 1.75 1.75v12a1.75 1.75 0 0 1-1.75 1.75H5.5A1.75 1.75 0 0 1 3.75 18V6A1.75 1.75 0 0 1 5.5 4.25z" />
+      <path class="rail-book-lines" fill="none" d="M8.1 8.1h6.8M8.1 11h5.4M8.1 14h6.2" />
+      <g class="rail-book-front">
+        <path class="rail-book-face" d="M5.5 4.25h11.2a1.75 1.75 0 0 1 1.75 1.75v12a1.75 1.75 0 0 1-1.75 1.75H5.5A1.75 1.75 0 0 1 3.75 18V6A1.75 1.75 0 0 1 5.5 4.25z" />
+        <path class="rail-book-spine" fill="none" d="M8.35 4.25v15.5" />
+      </g>
+    </g>
+  </svg>`;
+
+// magnifying glass that leans in and “looks” on hover
+const SEARCH_MARK = `<svg class="rail-mark rail-search" viewBox="0 0 24 24" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+      <circle class="rail-search-lens" cx="10.5" cy="10.5" r="5.75" />
+      <path class="rail-search-handle" d="m15.2 15.2 4.3 4.3" />
+    </g>
+  </svg>`;
+
+const railTop = [
+  { id: 'about', icon: null, tip: profile.name },
+  { id: 'projects', icon: 'deployed_code', tip: 'Projects' },
+  { id: 'components', tip: 'Interactive Components', markup: COMPONENTS_MARK },
+  { id: 'bookshelf', tip: 'Bookshelf', markup: BOOK_MARK },
+  { id: 'chat', markup: ROBOT, tip: 'Ask my AI' },
+  { id: 'search', tip: 'Search', markup: SEARCH_MARK },
+];
+
+function buildShell() {
+  const rail = document.createElement('nav');
+  rail.id = 'rail';
+  rail.setAttribute('aria-label', 'Portfolio');
+  rail.innerHTML = `
+    <div class="rail-group">
+      ${railTop.map((b) => `<button class="rail-btn" data-nav="${b.id}" data-tip="${esc(b.tip)}" aria-label="${esc(b.tip)}">
+        ${b.markup ?? (b.icon ? icon(b.icon) : `<span class="avatar">${avatarInner()}</span>`)}</button>`).join('')}
+    </div>
+    <div class="rail-group">
+      <button class="rail-btn" id="theme-btn" data-tip="Switch appearance" aria-label="Switch appearance"><span class="rail-theme">${icon('dark_mode')}</span></button>
+    </div>`;
+
+  const page = document.createElement('main');
+  page.id = 'fullpage';
+  // the home page, and a slot for whichever project is open as a page
+  page.innerHTML = `<div class="page-col home">${allSections()}</div><div class="page-col project-page" hidden></div>`;
+
+  const dock = document.createElement('aside');
+  dock.id = 'project-dock';
+  dock.hidden = true;
+  dock.setAttribute('aria-label', 'More projects');
+
+  document.body.prepend(rail, page, dock);
+  agentPill = mountAgentPill();
+  initGlass();
+  const gallerySection = $('.home-gallery', page);
+  initGallery(gallerySection, page, gallery);
+  initHoverCard(page, '.list [data-project], .home-components-head', (picture, trigger) => {
+    if (trigger.hasAttribute('data-project')) {
+      picture.innerHTML = projCover(projects[trigger.dataset.project]);
+      return;
+    }
+    picture.innerHTML = '<div class="hc-library"><div></div><div></div></div>';
+    const [holo, crosshair] = picture.firstElementChild.children;
+    cardThumb(holo, {});
+    crosshairThumb(crosshair, {});
+  });
+  initHomeLabs();
+
+  // Chat panes slide in beside the rail.
+  const chatPane = (id, label, h, content) => {
+    const el = document.createElement('section');
+    el.className = 'glass-pop';
+    el.dataset.pane = id;
+    el.hidden = true;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', label);
+    el.innerHTML = `
+      <div class="pop-inner ${id}">
+        <header class="pop-head">${h}<b id="${id}-title">${esc(label)}</b>
+          <button type="button" class="icon-only close-with-esc panel-close" data-close aria-label="Close" aria-keyshortcuts="Escape">${escapeClose}</button></header>
+        ${content}
+      </div>`;
+    document.body.append(el);
+    const pop = initSidebarPane(el, {
+      onOpen() {
+        document.documentElement.classList.add(`pop-open-${id}`);
+        for (const [k, other] of Object.entries(pops)) if (k !== id) other.close();
+        if (id === 'chat') renderChatIntro();
+        if (id === 'comp') animateInlineComposer(false);
+        setTimeout(() => {
+          const active = document.activeElement;
+          if (pops[id].isOpen() && !el.contains(active) && !active.closest?.('.composer-picker')) {
+            $(`#${id}-text`)?.focus({ preventScroll: true });
+          }
+        }, 350);
+      },
+      onClose() {
+        const restoreFocus = el.contains(document.activeElement);
+        chatComposers[id]?.close();
+        document.documentElement.classList.remove(`pop-open-${id}`);
+        if ($('.rail-btn.active')?.dataset.nav === 'chat') setActive(beforePop);
+        if (id === 'comp' && inlineComposer) {
+          inlineComposer.controller.setDraft(chatComposers.comp.getDraft());
+          animateInlineComposer(true, restoreFocus);
+        } else if (restoreFocus) rail.querySelector('[data-nav="chat"]')?.focus({ preventScroll: true });
+      },
+    });
+    el.querySelector('[data-close]').addEventListener('click', () => pop.close());
+    pops[id] = pop;
+  };
+  chatPane('chat', 'Ask my AI', `<span class="msg-ava">${ROBOT}</span>`, `
+    <div class="chat-log" id="chat-log" aria-live="polite"></div>
+    <div class="chat-suggest" id="chat-suggest">
+      ${['What do you work on?', 'Tell me about Caliper', 'How can I reach you?'].map((s) => `<button class="s-chip">${esc(s)}</button>`).join('')}
+    </div>
+    ${sidebarComposer('chat', 'Ask anything about my work…')}`);
+  const preview = (stage, id) => renderComponentPreview(stage, id, 30);
+  chatComposers.chat = initSidebarComposer($('#chat-form'), {
+    components: COMPONENTS, recent: recentComponents, preview, onBuild: openBuilder, targetOnly: true,
+    onSubmit(text, context) {
+      const [id] = context.components;
+      if (id) return submitComponent(id, text, { ...context, components: [] });
+      if (context.images.length || context.code.length) return 'Choose a component to use these attachments.';
+      sendChat(text);
+    },
+  });
+  mountSearchDialog(rail);
+  // The conversation for whichever component is open.
+  chatPane('comp', 'Component', `<span class="msg-ava">${ROBOT}</span>`, `
+    <div class="chat-log" id="comp-log" aria-live="polite"></div>
+    ${sidebarComposer('comp', 'Ask for changes')}`);
+  chatComposers.comp = initSidebarComposer($('#comp-form'), {
+    components: COMPONENTS, recent: recentComponents, preview, onBuild: openBuilder,
+    onSubmit: (text, context) => submitComponent(compId, text, context),
+  });
+  // while someone types in a chat, the bots look over at what they're writing
+  let typingTimer;
+  document.addEventListener('input', (e) => {
+    if (!e.target.closest?.('.glass-pop textarea, .glass-pop input')) return;
+    document.documentElement.classList.add('bot-watching');
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => document.documentElement.classList.remove('bot-watching'), 1400);
+  });
+  $('#comp-log').addEventListener('click', onCompAction);
+  document.addEventListener('comp-chat', onCompChat);
+}
+
+// ---- pages: home, or a project as a page of its own (#/caliper) ----------------
+const slug = (p) => p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const projectFromHash = () => {
+  const i = projects.findIndex((p) => `#/${slug(p)}` === location.hash);
+  if (i >= 0) return i;
+  if (location.hash === '#/components') return 'components'; // the page that lists every component
+  if (location.hash === '#/bookshelf') return 'bookshelf';
+  // a component page (#/components/holo-card) is named by its id
+  return [...COMPONENTS, BUILDER].find((c) => `#/components/${c.id}` === location.hash)?.id ?? null;
+};
+
+function renderBookshelf() {
+  const rows = writing.map((w) => `<li class="shelf-item">
+    <article>
+      <header class="shelf-meta"><time>${esc(w.year)}</time></header>
+      <h2>${esc(w.title)}</h2>
+      <p>${esc(w.excerpt)}</p>
+    </article>
+  </li>`).join('');
+  return `<section class="sec bookshelf" aria-label="Bookshelf">
+    <header class="cx-head bp-head"><h1>Bookshelf</h1>
+      <p class="bp-intro">Notes and writing I keep on the shelf — swap the placeholders in content.js for the real pieces.</p>
+      <p class="bp-count">${writing.length} ${writing.length === 1 ? 'piece' : 'pieces'}</p></header>
+    <ul class="shelf-list">${rows}</ul>
+  </section>`;
+}
+// the labs on the home page and on a component page share their settings: rebuild
+// the one coming into view so it shows the latest
+const LABS = { 'holo-card': initCardLab, crosshair: initCrosshairLab, 'radial-pop-out': initPopoutLab, 'flaming-dollar': initFlamingLab, [BUILDER.id]: initBuilderLab,
+  ...Object.fromEntries(KIT.map((d) => [d.id, (section, opts) => initKitLab(d, section, opts)])) };
+const componentForPage = (id) => id === BUILDER.id ? BUILDER : COMPONENTS.find((c) => c.id === id);
+const PREVIEWS = { 'holo-card': cardPreview, crosshair: crosshairPreview, 'radial-pop-out': popoutPreview, 'flaming-dollar': flamingPreview,
+  ...Object.fromEntries(KIT.map((d) => [d.id, (stage, width) => kitPreview(d, stage, width)])) };
+// the home cards show the real components, small, with the sliders' current values
+function initHomeLabs() { fillCards(document); }
+function renderComponentPreview(stage, id, width) {
+  let custom = null;
+  custom = labStore.get(`lab-custom-${id}`);
+  if (!custom?.html || !Array.isArray(custom.controls)) return PREVIEWS[id](stage, width);
+  stage._xh?.destroy();
+  stage._xh = null;
+  stage._rpo?.destroy();
+  stage._rpo = null;
+  stage._fdl?.destroy();
+  stage._fdl = null;
+  stage._kit?.destroy();
+  stage._kit = null;
+  customStage(stage, custom);
+  return custom.controls.slice(0, 3).map((c) => {
+    const v = custom.values?.[c.key] ?? c.value;
+    return [c.label, c.type === 'range' ? (v - c.min) / (c.max - c.min) : 1, c.type === 'range' ? `${+(+v).toFixed(2)}${c.unit || ''}` : c.type === 'toggle' ? (v ? 'on' : 'off') : String(v)];
+  });
+}
+function fillCards(scope) {
+  scope.querySelectorAll('.comp-card').forEach((card) => {
+    const id = card.dataset.component, stage = $('.cc-stage', card);
+    const rows = renderComponentPreview(stage, id);
+    const controls = $('.cc-rows', card);
+    if (controls) controls.innerHTML = rows.map(([label, f, text]) => `<div class="cc-row"><span>${esc(label)}</span><i style="--f:${Math.max(0, Math.min(1, f))}"></i><output>${esc(text)}</output></div>`).join('');
+  });
+}
+let pageIndex = null, homeScroll = 0, agentPill = null;
+let pendingMorph = null; // { rect, project } captured from the clicked favicon
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function syncProjectDock(active) {
+  const dock = $('#project-dock');
+  if (!dock) return;
+  const onProject = typeof active === 'number';
+  const show = onProject && projects.length >= 2;
+  if (show) {
+    dock.innerHTML = renderProjectDock(active);
+    dock.dataset.active = String(active);
+    if (dock.hidden) {
+      dock.hidden = false;
+      playDitherWave(dock);
+      playDither(dock, 'in');
+    }
+    return;
+  }
+  if (dock.hidden) return;
+  playDither(dock, 'out').then(() => { dock.hidden = true; });
+}
+
+// Fly the favicon from its list position into the project hero, then reveal the page image.
+function morphProjectHero(fromRect, hero, project) {
+  document.querySelectorAll('.project-morph').forEach((el) => el.remove());
+  if (!hero || !fromRect?.width || reduceMotion()) {
+    hero?.classList.add('ready');
+    return Promise.resolve();
+  }
+  const dest = hero.getBoundingClientRect();
+  if (!dest.width) {
+    hero.classList.add('ready');
+    return Promise.resolve();
+  }
+
+  hero.classList.remove('ready');
+  hero.classList.add('morphing');
+
+  const flyer = document.createElement('div');
+  flyer.className = 'project-morph';
+  flyer.setAttribute('aria-hidden', 'true');
+  const logo = project.logo
+    ? `<img class="project-morph-logo" src="${esc(project.logo)}" alt="" draggable="false" />`
+    : `<span class="project-morph-mark" style="--t1:${project.tint[0]};--t2:${project.tint[1]}">${icon(project.icon)}</span>`;
+  const shot = project.image
+    ? `<img class="project-morph-shot" src="${esc(project.image)}" alt="" draggable="false" />`
+    : '';
+  flyer.innerHTML = `<span class="project-morph-media">${logo}${shot}</span>`;
+  document.body.append(flyer);
+
+  const sx = fromRect.width / dest.width;
+  const sy = fromRect.height / dest.height;
+  gsap.set(flyer, {
+    position: 'fixed',
+    left: dest.left,
+    top: dest.top,
+    width: dest.width,
+    height: dest.height,
+    borderRadius: 12,
+    x: fromRect.left - dest.left,
+    y: fromRect.top - dest.top,
+    scaleX: sx,
+    scaleY: sy,
+    transformOrigin: '0 0',
+    transformPerspective: 1100,
+    force3D: true,
+    zIndex: 80,
+    overflow: 'hidden',
+    pointerEvents: 'none',
+    boxShadow: '0 10px 40px rgba(0,0,0,.28)',
+  });
+  gsap.set(flyer.querySelector('.project-morph-shot'), { opacity: 0 });
+
+  return new Promise((resolve) => {
+    const tl = gsap.timeline({
+      defaults: { ease: 'power3.inOut' },
+      onComplete() {
+        hero.classList.remove('morphing');
+        hero.classList.add('ready');
+        flyer.remove();
+        resolve();
+      },
+    });
+    // Expand with a soft perspective tilt, then settle flat — like the reference.
+    tl.to(flyer, {
+      x: 0,
+      y: 0,
+      scaleX: 1,
+      scaleY: 1,
+      borderRadius: 16,
+      rotateY: -14,
+      duration: 0.55,
+      ease: 'power3.out',
+    }, 0);
+    tl.to(flyer, { rotateY: 0, duration: 0.28, ease: 'power2.out' }, 0.38);
+    if (project.image) {
+      tl.to(flyer.querySelector('.project-morph-shot'), { opacity: 1, duration: 0.28, ease: 'power1.out' }, 0.28);
+      tl.to(flyer.querySelector('.project-morph-logo, .project-morph-mark'), { opacity: 0, duration: 0.22, ease: 'power1.in' }, 0.32);
+    }
+    tl.to(flyer, { boxShadow: '0 0 0 rgba(0,0,0,0)', duration: 0.2 }, 0.5);
+  });
+}
+let inlineComposer = null;
+const composerMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function animateInlineComposer(visible, restoreFocus = false) {
+  if (!inlineComposer) return;
+  const { slot, controller } = inlineComposer;
+  gsap.killTweensOf(slot);
+  slot.inert = !visible;
+  if (!visible) controller.close();
+  const finish = () => {
+    slot.hidden = !visible;
+    gsap.set(slot, { clearProps: 'height,overflow,opacity,visibility' });
+    if (visible && restoreFocus) slot.querySelector('textarea').focus({ preventScroll: true });
+  };
+  if (composerMotion.matches) { finish(); return; }
+  if (slot.hidden && visible) {
+    slot.hidden = false;
+    gsap.set(slot, { height: 0, autoAlpha: 0 });
+  }
+  gsap.set(slot, { overflow: 'hidden' });
+  gsap.to(slot, {
+    height: visible ? 'auto' : 0,
+    autoAlpha: visible ? 1 : 0,
+    duration: visible ? .34 : .25,
+    ease: visible ? 'power2.out' : 'power2.inOut',
+    onComplete: finish,
+  });
+}
+// show the home page (null) or project i, rising in like the intro does
+function showPage(i, push = true) {
+  const fp = $('#fullpage'), home = $('.page-col.home'), proj = $('.page-col.project-page');
+  const component = componentForPage(i);
+  if (inlineComposer) {
+    const current = pops.comp.isOpen() ? chatComposers.comp : inlineComposer.controller;
+    componentDrafts.set(pageIndex, current.getDraft());
+    inlineComposer = null;
+  }
+  pops.comp.close();
+  if (pageIndex === null && i !== null) homeScroll = fp.scrollTop;
+  pageIndex = i;
+  fp.classList.toggle('component-scroll', typeof i === 'string');
+  proj.querySelectorAll('.lab-detail').forEach((s) => s._cleanup?.());
+  agentPill.show(i === 'components');
+  if (i === 'components') {
+    proj.innerHTML = renderBrowse();
+    initBrowse(proj.firstElementChild, { cardHTML: compCardHTML, fill: fillCards });
+  } else if (i === 'bookshelf') {
+    proj.innerHTML = renderBookshelf();
+  } else if (component) {
+    proj.innerHTML = `<section class="sec cardlab comp-page" aria-label="${esc(component.name)}"></section>`;
+    const lab = proj.firstElementChild;
+    LABS[i](lab, { detail: true });
+    const related = $('.cx-related', lab);
+    if (related) fillCards(related);
+    const slot = $('.cl-page-composer', lab);
+    slot.innerHTML = sidebarComposer('lab', componentPrompt(component));
+    const controller = initSidebarComposer(slot.firstElementChild, {
+      components: COMPONENTS, recent: recentComponents, onBuild: openBuilder,
+      preview: (stage, id) => renderComponentPreview(stage, id, 30),
+      onSubmit: (text, context) => submitComponent(i, text, context),
+    });
+    inlineComposer = { slot, controller };
+    controller.setDraft(componentDrafts.get(i));
+    const cleanup = lab._cleanup;
+    lab._cleanup = () => { gsap.killTweensOf(slot); controller.destroy(); cleanup?.(); };
+    if (i !== BUILDER.id) {
+      componentVisits[i] = Date.now();
+      store.set('lab-component-visits', JSON.stringify(componentVisits));
+    }
+  } else if (typeof i === 'number') proj.innerHTML = renderProjectPage(i);
+  else initHomeLabs();
+  home.hidden = i !== null;
+  proj.hidden = i === null;
+  syncProjectDock(i);
+  const shown = i === null ? home : proj;
+  const morph = pendingMorph;
+  pendingMorph = null;
+  shown.classList.remove('enter');
+  void shown.offsetWidth; // restart the entrance
+  if (morph && typeof i === 'number') {
+    shown.classList.add('enter', 'project-entering');
+    const hero = $('.pp-hero', proj);
+    morphProjectHero(morph.rect, hero, projects[i]).then(() => shown.classList.remove('project-entering'));
+  } else {
+    $('.pp-hero', proj)?.classList.add('ready');
+    shown.classList.add('enter');
+  }
+  fp.scrollTop = i === null ? homeScroll : 0;
+  if (push) {
+    const url = i === null ? location.pathname + location.search
+      : i === 'components' ? '#/components'
+      : i === 'bookshelf' ? '#/bookshelf'
+      : typeof i === 'string' ? `#/components/${i}`
+      : `#/${slug(projects[i])}`;
+    history.pushState(null, '', url);
+  }
+  setActive(i === null ? 'about' : i === 'bookshelf' ? 'bookshelf' : typeof i === 'string' ? 'components' : 'projects');
+  if (component) selectComponentChat(component);
+}
+// ---------------------------------------------------------------------------
+// Behaviour
+// ---------------------------------------------------------------------------
+const body = document.body;
+const root = document.documentElement;
+
+// Dark (dos navy) or light (white + navy ink). Theme button toggles on click — no picker popup.
+const THEMES = [
+  { id: 'dark', label: 'Dark', icon: 'dark_mode', base: 'dark', skin: 'dos' },
+  { id: 'light', label: 'Light', icon: 'light_mode', base: 'light', skin: null },
+];
+const themeOf = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
+function setTheme(id, animate) {
+  // theme change dissolves in through a pixel dither (shell.css ::view-transition-new)
+  if (animate && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const vt = document.startViewTransition(() => setTheme(id));
+    vt.ready.catch(() => {}); vt.finished.catch(() => {});
+    return;
+  }
+  const t = themeOf(id);
+  const base = t.base || t.id;
+  root.dataset.theme = base;
+  if (t.skin) root.dataset.skin = t.skin; else delete root.dataset.skin;
+  store.set('glade-theme', t.id);
+  broadcastTheme(base);
+  const btn = $('#theme-btn');
+  if (!btn) return;
+  btn.querySelector('.msr').textContent = t.icon;
+  btn.dataset.tip = t.id === 'dark' ? 'Switch to light' : 'Switch to dark';
+  btn.setAttribute('aria-label', btn.dataset.tip);
+}
+const currentTheme = () => themeOf(store.get('glade-theme') || root.dataset.theme).id;
+
+function mountThemeToggle() {
+  $('#theme-btn')?.addEventListener('click', () => {
+    setTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+  });
+}
+
+const pops = {};
+const chatComposers = {};
+let beforePop = 'about';
+const closePops = () => Object.values(pops).forEach((p) => p.close());
+
+function setActive(id) {
+  document.querySelectorAll('.rail-btn[data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === id));
+}
+
+function navigate(id) {
+  if (id === 'chat' && componentForPage(pageIndex)) {
+    if (pops.comp.isOpen()) pops.comp.close();
+    else {
+      chatComposers.comp.setDraft(inlineComposer?.controller.getDraft());
+      openComponentChat();
+    }
+    return;
+  }
+  const pop = pops[id];
+  if (pop) {
+    if (pop.isOpen()) { pop.close(); return; }
+    const was = $('.rail-btn.active')?.dataset.nav;
+    if (!pops[was]) beforePop = was || 'about';
+    setActive(id);
+    pop.open();
+    return;
+  }
+  closePops();
+  if (id === 'components') {
+    if (pageIndex !== 'components') showPage('components');
+    return;
+  }
+  if (id === 'bookshelf') {
+    if (pageIndex !== 'bookshelf') showPage('bookshelf');
+    return;
+  }
+  if (pageIndex !== null) showPage(null); // from a project page, back to home first
+  setActive(id);
+  if (id === 'about') { $('#fullpage').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const section = id === 'work' ? $('.home-gallery') : $(`#fullpage .home [data-sec="${id}"]`);
+  section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// --- chat (UI only for now) -------------------------------------------------
+// ---- the conversation about the open component (the "comp" popup) ----
+// Answers read like ChatGPT's: plain text, a small picture of the component as it was
+// after the change, then copy / rating buttons, how long ago, and Revert, which puts the
+// component back exactly as it was at that answer.
+let compId = null;
+const compTyping = new Set();
+const compLists = {};
+const componentDrafts = new Map();
+const componentVisits = Object.create(null);
+try { Object.assign(componentVisits, JSON.parse(store.get('lab-component-visits'))); } catch { /* no visit history */ }
+const readConvo = (id) => { const v = labStore.get(`comp-chat-${id}`); return Array.isArray(v) ? v : []; };
+const compList = (id) => (compLists[id] ??= readConvo(id));
+function recentComponents() {
+  const lastUsed = (id) => Math.max(Number(componentVisits[id]) || 0, compList(id).at(-1)?.t || 0);
+  return COMPONENTS.filter((c) => lastUsed(c.id)).sort((a, b) => lastUsed(b.id) - lastUsed(a.id));
+}
+function openBuilder(draft) {
+  closePops();
+  if (pageIndex !== BUILDER.id) showPage(BUILDER.id);
+  if (draft) inlineComposer?.controller.setDraft(draft);
+  $('#lab-text')?.focus();
+}
+const componentPrompt = (component) => component.id === BUILDER.id ? 'Describe the component you want to build…' : 'Ask for changes';
+function openComponentChat() {
+  if (!pops.comp.isOpen()) {
+    beforePop = 'components';
+    pops.comp.open();
+  }
+  setActive('chat');
+}
+function selectComponentChat(component) {
+  const composer = chatComposers.comp;
+  compId = component.id;
+  const title = $('#comp-title');
+  title.textContent = component.name;
+  title.closest('[role="dialog"]').setAttribute('aria-label', `${component.name} chat`);
+  composer.setTarget(component.name, componentPrompt(component));
+  renderComp();
+}
+function submitComponent(id, text, context) {
+  if (!id) return 'Choose a component first.';
+  const lab = labs[id];
+  if (lab?.isRunning()) return 'Wait for the current change to finish.';
+  if (lab) lab.run(text, context);
+  else {
+    closePops();
+    Object.assign(pending, { id, prompt: text, context });
+    showPage(id);
+  }
+}
+const saveComp = (id = compId) => labStore.set(`comp-chat-${id}`, compList(id).slice(-24));
+const THUMBS = { 'holo-card': cardThumb, crosshair: crosshairThumb, 'radial-pop-out': popoutThumb, 'flaming-dollar': flamingThumb,
+  ...Object.fromEntries(KIT.map((d) => [d.id, (box, snap) => kitThumb(d, box, snap)])) };
+function timeAgo(t) {
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 45) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+}
+// ---- the AI at work, like ChatGPT: a shimmering label for what it's doing now, its thinking as it
+// streams, each step ticking off, then "Worked for 42s", which opens to show all of it
+const compWork = {};
+const freshAnswers = new Set();
+const fmtSecs = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
+const workSecs = (w) => w.secs ?? Math.max(0, Math.round((Date.now() - w.started) / 1000));
+const stepItem = (text, now) => `<li class="${now ? 'now' : 'done'}">${now ? '<i class="work-dot" aria-hidden="true"></i>' : icon('check')}<span>${esc(text)}</span></li>`;
+const codeLine = (w, live) => `${icon('code')}<span>${live ? 'Writing the code' : 'Wrote the code'} · ${(w.chars / 1000).toFixed(1)}k characters</span>`;
+function workHTML(w) {
+  const steps = w.steps || [];
+  return `<details class="work"><summary><span class="work-label">Worked for ${fmtSecs(workSecs(w))}</span>${icon('expand_more', 'work-chev')}</summary>
+    <div class="work-body">
+      ${w.thinking ? `<p class="work-thought">${esc(w.thinking)}</p>` : ''}
+      ${steps.length ? `<ol class="work-steps">${steps.map((s) => stepItem(s, false)).join('')}</ol>` : ''}
+      ${w.chars ? `<p class="work-code">${codeLine(w, false)}</p>` : ''}
+    </div></details>`;
+}
+// the message that's still being worked on, updated in place so finished steps don't animate again
+function liveWork(log, w) {
+  let el = log.querySelector('.msg.working');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'msg ai answer working';
+    el.innerHTML = `<div class="ans"><details class="work live" open>
+      <summary><span class="work-label shimmer"></span><span class="work-time"></span>${icon('expand_more', 'work-chev')}</summary>
+      <div class="work-body"><p class="work-thought" hidden></p><ol class="work-steps"></ol><p class="work-code" hidden></p></div></details></div>`;
+    log.append(el);
+  }
+  const steps = w.steps || [];
+  el.querySelector('.work-label').textContent = steps.at(-1) || w.phase || 'Thinking';
+  el.querySelector('.work-time').textContent = fmtSecs(workSecs(w));
+  const thought = el.querySelector('.work-thought');
+  if (w.thinking) { thought.hidden = false; thought.textContent = w.thinking.slice(-2400); thought.scrollTop = thought.scrollHeight; }
+  const list = el.querySelector('.work-steps');
+  for (let i = list.children.length; i < steps.length; i++) {
+    const prev = list.lastElementChild;
+    if (prev?.classList.contains('now')) prev.outerHTML = stepItem(prev.textContent, false);
+    list.insertAdjacentHTML('beforeend', stepItem(steps[i], true));
+  }
+  const code = el.querySelector('.work-code');
+  if (w.chars) { code.hidden = false; code.innerHTML = codeLine(w, true); }
+  return el;
+}
+let liveFrame = 0;
+function drawLive() {
+  if (liveFrame) return;
+  liveFrame = requestAnimationFrame(() => {
+    liveFrame = 0;
+    const log = $('#comp-log');
+    if (!log || !compTyping.has(compId)) return;
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    liveWork(log, compWork[compId] || { started: Date.now(), phase: 'Thinking', steps: [] });
+    if (near) log.scrollTop = log.scrollHeight;
+  });
+}
+// the timer keeps counting while the AI works
+setInterval(() => { if (compTyping.has(compId)) drawLive(); }, 1000);
+// a new answer appears word by word
+function revealText(p, text) {
+  let n = 0;
+  p.replaceChildren(...text.split(/(\s+)/).map((part) => {
+    if (!part || /^\s+$/.test(part)) return document.createTextNode(part);
+    const word = document.createElement('span');
+    word.className = 'word';
+    word.style.setProperty('--w', Math.min(n++, 40));
+    word.textContent = part;
+    return word;
+  }));
+}
+
+function compMsg(m, i, log) {
+  if (m.who === 'user') return addMsg('user', m.text, log);
+  if (m.who === 'note') { const n = addMsg('note', m.text, log); return n; }
+  const el = document.createElement('div');
+  el.className = `msg ai answer${m.error ? ' failed' : ''}`;
+  el.dataset.i = i;
+  el.innerHTML = `<div class="ans">${m.work ? workHTML(m.work) : ''}<p></p>${m.snap ? '<figure class="ans-pic"></figure>' : ''}
+    <div class="ans-bar">
+      <button data-act="copy" title="Copy" aria-label="Copy">${icon('content_copy')}</button>
+      <button data-act="up" class="${m.vote === 'up' ? 'on' : ''}" title="Good answer" aria-label="Good answer">${icon('thumb_up')}</button>
+      <button data-act="down" class="${m.vote === 'down' ? 'on' : ''}" title="Not good" aria-label="Not good">${icon('thumb_down')}</button>
+      <span class="ans-time" data-t="${m.t}">${timeAgo(m.t)}</span>
+      ${m.snap ? `<button class="ans-revert" data-act="revert" title="Put the component back as it was here">${icon('undo')}<span>Revert</span></button>` : ''}
+    </div></div>`;
+  const text = el.querySelector('.ans > p');
+  if (freshAnswers.delete(m.t)) revealText(text, m.text);
+  else text.textContent = m.text;
+  const pic = el.querySelector('.ans-pic');
+  if (pic) { if (m.snap.custom) customThumb(pic, m.snap.custom); else THUMBS[compId]?.(pic, m.snap); }
+  log.appendChild(el);
+  return el;
+}
+function renderComp() {
+  const log = $('#comp-log');
+  if (!log || !compId) return;
+  log.replaceChildren();
+  const messages = compList(compId);
+  if (!messages.length) addMsg('note', compId === BUILDER.id ? 'Describe the component you want to build.' : 'Describe what you want to change.', log);
+  messages.forEach((m, i) => compMsg(m, i, log));
+  if (compTyping.has(compId)) liveWork(log, compWork[compId] || { started: Date.now(), phase: 'Thinking', steps: [] });
+  log.scrollTop = log.scrollHeight;
+}
+function onCompChat(e) {
+  const { component, type, text, snap, work } = e.detail;
+  if (type === 'progress') {
+    compWork[component] = work;
+    if (pageIndex === component && compId === component) drawLive();
+    return;
+  }
+  const list = compList(component), t = Date.now();
+  const log = work && (work.steps.length || work.thinking || work.chars)
+    ? { secs: work.secs, steps: work.steps.slice(0, 24), thinking: work.thinking.slice(-2400), chars: work.chars } : undefined;
+  list.push(type === 'user' ? { who: 'user', text, t } : { who: 'ai', text, t, snap, error: type === 'error', work: log });
+  if (type === 'user') { compTyping.add(component); compWork[component] = { started: t, phase: 'Thinking', steps: [] }; }
+  else { compTyping.delete(component); delete compWork[component]; if (type === 'assistant') freshAnswers.add(t); }
+  saveComp(component);
+  if (pageIndex !== component || compId !== component) return;
+  renderComp();
+  if (type === 'user' && !pops.comp.isOpen()) {
+    chatComposers.comp.setDraft();
+    openComponentChat();
+  }
+}
+async function onCompAction(e) {
+  const b = e.target.closest('[data-act]');
+  const row = b?.closest('.answer');
+  if (!b || !row || !compId) return;
+  const list = compList(compId), m = list[+row.dataset.i];
+  if (!m) return;
+  const act = b.dataset.act;
+  if (act === 'copy') {
+    try { await navigator.clipboard.writeText(m.text); b.innerHTML = icon('check'); } catch { b.innerHTML = icon('block'); }
+    setTimeout(() => { b.innerHTML = icon('content_copy'); }, 1400);
+  } else if (act === 'up' || act === 'down') {
+    m.vote = m.vote === act ? null : act;
+    row.querySelectorAll('[data-act="up"], [data-act="down"]').forEach((x) => x.classList.toggle('on', x.dataset.act === m.vote));
+    saveComp();
+  } else if (act === 'revert' && m.snap) {
+    if (labs[compId]) labs[compId].restore(m.snap);
+    else { pending.id = compId; pending.restore = m.snap; showPage(compId); }
+    list.push({ who: 'note', text: `Went back to the version from ${timeAgo(m.t)}.`, t: Date.now() });
+    saveComp();
+    renderComp();
+  }
+}
+// "2 min ago" keeps counting while the conversation is open
+setInterval(() => document.querySelectorAll('#comp-log .ans-time').forEach((el) => { el.textContent = timeAgo(+el.dataset.t); }), 20000);
+
+function addMsg(who, text, log = $('#chat-log')) {
+  const m = document.createElement('div');
+  m.className = `msg ${who}`;
+  m.innerHTML = '<p></p>';
+  m.querySelector('p').textContent = text;
+  log.appendChild(m);
+  log.scrollTop = log.scrollHeight;
+  return m;
+}
+let chatStarted = false;
+let lastGeneralChat = null;
+function renderChatIntro() {
+  if (chatStarted) return;
+  chatStarted = true;
+  addMsg('ai', `Hi! I’m ${profile.name.split(' ')[0]}’s AI assistant. Soon I’ll be able to answer questions about the work in this portfolio. I’m not hooked up yet, but you can try the box below.`);
+}
+async function sendChat(text) {
+  text = text.trim();
+  if (!text) return;
+  lastGeneralChat = { text, time: Date.now() };
+  $('#chat-suggest').hidden = true;
+  addMsg('user', text);
+  const pending = addMsg('ai', '…');
+  pending.classList.add('typing');
+  const reply = await ask(text);
+  pending.classList.remove('typing');
+  pending.querySelector('p').textContent = reply;
+}
+
+// --- search ---------------------------------------------------------------
+function mountSearchDialog(rail) {
+  const dialog = document.createElement('dialog');
+  const trigger = rail.querySelector('[data-nav="search"]');
+  dialog.className = 'search-dialog';
+  dialog.setAttribute('aria-label', 'Search');
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  dialog.innerHTML = `
+    <div class="search-panel">
+      <header class="search-header">
+        <label class="search-box">${icon('search')}<input id="search-text" type="search" aria-label="Search portfolio" placeholder="Search" autocomplete="off" /></label>
+        <button type="button" class="icon-only close-with-esc panel-close" aria-label="Close search" aria-keyshortcuts="Escape">${escapeClose}</button></header>
+      <div id="search-results"></div>
+    </div>`;
+  document.body.append(dialog);
+  const refresh = initSearch(dialog);
+  let open = false;
+
+  function show() {
+    if (open) return;
+    open = true;
+    for (const [key, pop] of Object.entries(pops)) if (key !== 'search') pop.close();
+    refresh();
+    gsap.killTweensOf(dialog);
+    if (!dialog.open) {
+      if (!composerMotion.matches) gsap.set(dialog, { opacity: 0, y: 8, scale: .98, '--search-dim': 0 });
+      dialog.showModal();
+    }
+    $('#search-text', dialog).focus({ preventScroll: true });
+    gsap.to(dialog, {
+      opacity: 1, y: 0, scale: 1, '--search-dim': .24,
+      duration: composerMotion.matches ? 0 : .24, ease: 'power3.out',
+    });
+  }
+
+  function close() {
+    if (!open) return;
+    open = false;
+    if (trigger.classList.contains('active')) setActive(beforePop);
+    gsap.killTweensOf(dialog);
+    gsap.to(dialog, {
+      opacity: 0, y: 5, scale: .98, '--search-dim': 0,
+      duration: composerMotion.matches ? 0 : .16, ease: 'power2.in',
+      onComplete() {
+        dialog.close();
+        gsap.set(dialog, { clearProps: 'opacity,transform,--search-dim' });
+      },
+    });
+  }
+
+  dialog.querySelector('button').addEventListener('click', close);
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+  pops.search = { open: show, close, isOpen: () => open };
+}
+
+function searchConversations() {
+  const conversations = [...COMPONENTS, BUILDER].flatMap((component) => {
+    const messages = compList(component.id);
+    const prompt = messages.findLast((message) => message.who === 'user');
+    if (!prompt) return [];
+    return [{
+      title: component.name, text: prompt.text, icon: 'history', time: messages.at(-1).t,
+      thumbnail: { id: component.id, snapshot: messages.findLast((message) => message.snap)?.snap },
+      go() {
+        if (pageIndex !== component.id) showPage(component.id);
+        navigate('chat');
+      },
+    }];
+  });
+  if (lastGeneralChat) conversations.push({
+    title: 'Ask my AI', text: lastGeneralChat.text, mark: ROBOT, time: lastGeneralChat.time,
+    go() {
+      if (componentForPage(pageIndex)) showPage(null);
+      navigate('chat');
+    },
+  });
+  return conversations.sort((a, b) => b.time - a.time);
+}
+
+function renderSearchThumbnail(box, { id, snapshot }) {
+  const custom = snapshot ? snapshot.custom : labStore.get(`lab-custom-${id}`);
+  if (custom?.html) customThumb(box, custom);
+  else if (snapshot && THUMBS[id]) THUMBS[id](box, snapshot);
+  else if (id === 'holo-card') cardPreview(box, 18);
+  else if (id === 'crosshair') crosshairThumb(box, { base: { settings: labStore.get('crosshair-settings') } });
+  else if (id === 'radial-pop-out') popoutThumb(box, { base: { settings: labStore.get('popout-settings') } });
+  else if (id === 'flaming-dollar') flamingThumb(box, { base: { settings: labStore.get('flaming-settings-2') } });
+  else if (kitDef(id)) kitThumb(kitDef(id), box);
+}
+
+function initSearch(dialog) {
+  const input = $('#search-text', dialog), out = $('#search-results', dialog);
+  let hits = [];
+  function render() {
+    const q = input.value.trim().toLowerCase();
+    const groups = [
+      { title: 'Projects', items: projects.map((p, i) => ({ title: p.title, text: p.blurb, project: p, go: () => openProject(i) })) },
+      { title: 'Chat', items: [{ title: 'Ask my AI', text: 'Open sidebar chat', mark: ROBOT, go: () => navigate('chat') }] },
+      { title: 'Recent chats', items: searchConversations(), empty: 'Conversations you start appear here.' },
+      { title: 'Components', items: COMPONENTS.map((c) => ({
+        title: c.name, text: c.category, icon: 'widgets', thumbnail: { id: c.id }, go: () => showPage(c.id),
+      })) },
+      { title: 'Build your own component', items: [{ title: 'Open Component Builder', text: 'Start from a blank preview', mark: COMPONENTS_MARK, go: () => openBuilder() }] },
+      { title: 'Bookshelf', items: [
+        { title: 'Bookshelf', text: 'Notes and writing', icon: 'menu_book', go: () => showPage('bookshelf') },
+        ...writing.map((w) => ({ title: w.title, text: w.excerpt, icon: 'menu_book', go: () => showPage('bookshelf') })),
+      ] },
+    ];
+    hits = [];
+    const sections = groups.map(({ title, items, empty }) => {
+      const matches = items.filter((item) => `${title} ${item.title} ${item.text || ''}`.toLowerCase().includes(q));
+      if (!matches.length && (q || !empty)) return '';
+      const rows = matches.map((item) => {
+        const index = hits.push(item) - 1;
+        const mark = item.project ? projThumb(item.project)
+          : `<span class="logo${item.thumbnail ? ' search-thumbnail' : ''}" aria-hidden="true">${item.mark ?? icon(item.icon)}</span>`;
+        return `<li><button type="button" class="row link" data-hit="${index}">
+          ${mark}
+          <span class="row-main"><b>${esc(item.title)}</b>${item.text ? `<small>${esc(item.text)}</small>` : ''}</span>
+        </button></li>`;
+      }).join('');
+      return `<section class="search-group"><h3>${esc(title)}</h3>${rows ? `<ul class="list">${rows}</ul>` : `<p class="search-empty">${esc(empty)}</p>`}</section>`;
+    }).join('');
+    out.innerHTML = sections || `<p class="search-empty" role="status">Nothing matches “${esc(input.value)}”.</p>`;
+    out.querySelectorAll('.search-thumbnail').forEach((box) => {
+      renderSearchThumbnail(box, hits[+box.closest('[data-hit]').dataset.hit].thumbnail);
+    });
+    out.scrollTop = 0;
+  }
+  function activate(index) {
+    const hit = hits[index];
+    if (!hit || !pops.search.isOpen()) return;
+    pops.search.close();
+    hit.go();
+  }
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing && hits.length) {
+      event.preventDefault();
+      activate(0);
+    }
+  });
+  out.addEventListener('click', (event) => {
+    const hit = event.target.closest('[data-hit]');
+    if (hit) activate(+hit.dataset.hit);
+  });
+  return () => { input.value = ''; render(); };
+}
+
+function openProject(i, fromEl) {
+  closePops();
+  const thumb = fromEl?.querySelector?.('.thumb') || fromEl?.closest?.('[data-project]')?.querySelector('.thumb');
+  if (thumb && typeof i === 'number') {
+    pendingMorph = { rect: thumb.getBoundingClientRect(), project: projects[i] };
+  }
+  showPage(i);
+}
+
+// the download link points at profile.resume; if that file isn't there yet,
+// say so on the button instead of downloading an error page
+async function checkDownload(e, a) {
+  if (a.dataset.ok) return;
+  e.preventDefault();
+  try {
+    const r = await fetch(a.href, { method: 'HEAD', cache: 'no-store' });
+    if (r.ok && !(r.headers.get('content-type') || '').includes('text/html')) { a.dataset.ok = '1'; a.click(); return; }
+  } catch { /* offline */ }
+  const label = a.lastChild;
+  label.textContent = 'Not available yet';
+  setTimeout(() => { label.textContent = 'Download'; }, 2200);
+}
+
+function wire() {
+  document.querySelectorAll('.rail-btn[data-nav]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.nav)));
+  mountThemeToggle();
+  document.addEventListener('click', (e) => {
+    const comp = e.target.closest('[data-component]');
+    if (comp) { e.preventDefault(); closePops(); showPage(comp.dataset.component); return; }
+    const proj = e.target.closest('[data-project]');
+    if (proj && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      openProject(+proj.dataset.project, proj);
+      return;
+    }
+    const go = e.target.closest('[data-goto]');
+    if (go) navigate(go.dataset.goto === 'contact' ? 'about' : go.dataset.goto);
+    const dl = e.target.closest('[data-act="download"]');
+    if (dl) checkDownload(e, dl);
+  });
+  $('#chat-suggest').addEventListener('click', (e) => { const c = e.target.closest('.s-chip'); if (c) sendChat(c.textContent); });
+  // the browser's back and forward buttons move between home and project pages
+  document.addEventListener('keydown', (e) => {
+    const card = e.target.closest?.('.comp-card, .sec-link');
+    if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closePops(); showPage(card.dataset.component); }
+  });
+  addEventListener('keydown', (e) => {
+    if (typeof pageIndex !== 'string' || e.target.closest?.('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const link = e.key === '[' ? $('.cx-pn .prev') : e.key === ']' ? $('.cx-pn .next') : null;
+    if (link) showPage(link.dataset.component);
+  });
+  addEventListener('popstate', () => { closePops(); showPage(projectFromHash(), false); });
+  // a click inside a tile's custom version opens that component, like a click on the tile
+  addEventListener('message', (e) => {
+    if (e.data?.type !== 'lab-open') return;
+    const frame = [...document.querySelectorAll('.comp-tile iframe')].find((f) => f.contentWindow === e.source);
+    const tile = frame?.closest('.comp-tile');
+    if (tile) { closePops(); showPage(tile.dataset.component); }
+  });
+}
+
+buildShell();
+wire();
+setTheme('dark'); // every visit opens in the dark theme
+initColorPicker();
+setActive('about');
+if (projectFromHash() !== null) showPage(projectFromHash(), false); // a shared link to a project page
+initMenus();
+playIntro($('#rail [data-nav="chat"] .bot'));

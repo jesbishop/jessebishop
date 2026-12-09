@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <!-- white tile, black border, black pixel bot -->
+  <rect width="32" height="32" rx="7" fill="#ffffff" shape-rendering="geometricPrecision"/>
+  <rect x="1.25" y="1.25" width="29.5" height="29.5" rx="5.75" fill="none" stroke="#000000" stroke-width="2.5" shape-rendering="geometricPrecision"/>
+  <g transform="translate(7 7) scale(1.5)">
+    <path fill="#000000" d="M5 0h2v1H5zM5.5 1h1v1h-1zM2 2h8v1H2zM1 3h10v6H1zM2 9h8v1H2zM4 10h4v1H4zM0 5h1v2H0zM11 5h1v2h-1z"/>
+    <path fill="#ffffff" d="M3 4h2v2H3zM7 4h2v2H7zM4 7h4v1H4z"/>
+  </g>
+</svg>
