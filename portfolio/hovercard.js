@@ -13,6 +13,10 @@ export function initHoverCard(area, selector, renderCover) {
     if (!active) return;
     const { picture } = active;
     active = null;
+    picture.querySelectorAll('video').forEach((video) => {
+      video.pause();
+      try { video.currentTime = 0; } catch { /* ignore seek errors */ }
+    });
     picture.classList.remove('on');
     if (calm.matches) picture.remove();
     else setTimeout(() => picture.remove(), 160);
@@ -55,6 +59,11 @@ export function initHoverCard(area, selector, renderCover) {
     active = { row, anchor, picture, above, keyboard: !pointer };
     position(active, pointer);
     picture.classList.add('on');
+    picture.querySelectorAll('video').forEach((video) => {
+      video.muted = true;
+      video.playsInline = true;
+      video.play?.().catch(() => {});
+    });
   }
 
   area.addEventListener('pointerover', (event) => {

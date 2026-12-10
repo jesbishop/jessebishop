@@ -1,7 +1,6 @@
 // Portfolio shell: icon rail, full-page portfolio, and a resizable side drawer
 // for the AI chat (stub), search and project pages. Plus light/dark theme.
 import { profile, projects, gallery, pages, books } from './content.js';
-import { initBookshelf3D } from './bookshelf3d.js';
 import { ask } from './chat.js';
 import { initGlass } from './glass.js';
 import { initSidebarPane } from './glasspop.js';
@@ -49,9 +48,12 @@ function avatarInner() {
 function projThumb(p) {
   return p.logo ? `<span class="thumb logo"><img src="${esc(p.logo)}" alt="" draggable="false" /></span>` : thumb(p.tint, p.icon);
 }
-// the preview over a project row: the project's `image`,
+// the preview over a project row: `video`, then `image`,
 // or until there is one, a cover made from its colours and logo
 function projCover(p) {
+  if (p.video) {
+    return `<video class="hc-video" src="${esc(p.video)}" muted loop playsinline preload="metadata" disablepictureinpicture></video>`;
+  }
   if (p.image) return `<img src="${esc(p.image)}" alt="" draggable="false" />`;
   return `<span class="hc-cover" style="--t1:${p.tint[0]};--t2:${p.tint[1]}">${p.logo ? `<img src="${esc(p.logo)}" alt="" draggable="false" />` : icon(p.icon)}<b>${esc(p.title)}</b></span>`;
 }
@@ -364,25 +366,43 @@ const bookPageId = (b) => `book:${bookSlug(b)}`;
 const isBookPage = (i) => typeof i === 'string' && i.startsWith('book:');
 const bookFromPage = (i) => (isBookPage(i) ? books.find((b) => bookPageId(b) === i) : null);
 
+function bookSpine(book) {
+  const ink = book.ink || book.accent || '#fff';
+  return `<a class="spine-book" href="#/bookshelf/${esc(bookSlug(book))}" data-book="${esc(bookSlug(book))}" style="--spine:${esc(book.spine)};--spine-ink:${esc(ink)};--spine-accent:${esc(book.accent || ink)}" aria-label="${esc(book.title)} by ${esc(book.author)}">
+    <span class="spine-edge" aria-hidden="true"></span>
+    <span class="spine-face">
+      <span class="spine-title">${esc(book.title)}</span>
+      <span class="spine-author">${esc(book.author.split('&')[0].trim().split(' ').pop())}</span>
+    </span>
+    <span class="spine-cover">
+      <img src="${esc(book.coverArt)}" alt="" draggable="false" />
+    </span>
+  </a>`;
+}
+
 function renderBookshelf() {
   return `<section class="sec bookshelf" aria-label="Bookshelf" data-bookshelf>
     <header class="cx-head bp-head"><h1>Bookshelf</h1>
-      <p class="bp-intro">Pull a book off the shelf to open it. Start with <em>The User Illusion</em>.</p>
+      <p class="bp-intro">A few volumes I keep close. Hover a spine for the cover; click to open it.</p>
       <p class="bp-count">${books.length} ${books.length === 1 ? 'book' : 'books'}</p></header>
-    <div class="shelf-stage" data-shelf-stage></div>
-    <p class="shelf-hint">Click any spine to take it down.</p>
+    <div class="spine-shelf-wrap">
+      <div class="spine-shelf" role="list">
+        ${books.map((book) => `<div class="spine-slot" role="listitem">${bookSpine(book)}</div>`).join('')}
+      </div>
+    </div>
+    <p class="shelf-hint">Hover any spine to see the front cover.</p>
   </section>`;
 }
 
 function renderBookPage(book) {
+  const cover = book.coverArt
+    ? `<img class="book-hero-art" src="${esc(book.coverArt)}" alt="Cover of ${esc(book.title)}" draggable="false" />`
+    : `<span class="book-hero-title">${esc(book.title)}</span><span class="book-hero-author">${esc(book.author)}</span>`;
   return `
   <section class="sec intro book-page" data-sec="about">
     <p class="book-back"><a class="cx-back" href="#/bookshelf" data-bookshelf-back>${icon('arrow_back')}Bookshelf</a></p>
-    <figure class="pp-hero ready book-hero" style="--book-cover:${esc(book.cover)};--book-accent:${esc(book.accent)}">
-      <span class="pp-hero-media book-hero-card">
-        <span class="book-hero-title">${esc(book.title)}</span>
-        <span class="book-hero-author">${esc(book.author)}</span>
-      </span>
+    <figure class="pp-hero ready book-hero${book.coverArt ? ' has-art' : ''}" style="--book-cover:${esc(book.spine)};--book-accent:${esc(book.accent)}">
+      <span class="pp-hero-media book-hero-card">${cover}</span>
     </figure>
     <h1 class="headline big"><span>${esc(book.title)}.</span> <span class="muted">${esc(book.blurb)}</span></h1>
     <dl class="pp-facts">
@@ -390,6 +410,7 @@ function renderBookPage(book) {
       <div><dt>Published</dt><dd>${esc(book.year)}</dd></div>
     </dl>
     <div class="pp-about">${(book.about || [book.blurb]).map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+    ${book.buy ? `<p class="book-buy"><a class="pill ghost" href="${esc(book.buy)}" target="_blank" rel="noopener">Get the book${icon('arrow_outward')}</a></p>` : ''}
   </section>
   ${renderFooter()}`;
 }
@@ -430,22 +451,7 @@ function fillCards(scope) {
 }
 let pageIndex = null, homeScroll = 0, agentPill = null;
 let pendingMorph = null; // { rect, project } captured from the clicked favicon
-let disposeBookshelf = null;
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function tearDownBookshelf() {
-  disposeBookshelf?.();
-  disposeBookshelf = null;
-}
-
-function mountBookshelf(host) {
-  tearDownBookshelf();
-  if (!host) return;
-  disposeBookshelf = initBookshelf3D(host, {
-    books,
-    onOpen: (book) => showPage(bookPageId(book)),
-  });
-}
 
 function syncProjectDock(active) {
   const dock = $('#project-dock');
@@ -583,7 +589,6 @@ function showPage(i, push = true) {
     inlineComposer = null;
   }
   pops.comp.close();
-  tearDownBookshelf();
   if (pageIndex === null && i !== null) homeScroll = fp.scrollTop;
   pageIndex = i;
   const book = bookFromPage(i);
@@ -595,7 +600,6 @@ function showPage(i, push = true) {
     initBrowse(proj.firstElementChild, { cardHTML: compCardHTML, fill: fillCards });
   } else if (i === 'bookshelf') {
     proj.innerHTML = renderBookshelf();
-    mountBookshelf(proj.firstElementChild);
   } else if (book) {
     proj.innerHTML = renderBookPage(book);
   } else if (component) {
@@ -1162,6 +1166,13 @@ function wire() {
     if (comp) { e.preventDefault(); closePops(); showPage(comp.dataset.component); return; }
     const shelfBack = e.target.closest('[data-bookshelf-back]');
     if (shelfBack) { e.preventDefault(); closePops(); showPage('bookshelf'); return; }
+    const bookLink = e.target.closest('[data-book]');
+    if (bookLink) {
+      e.preventDefault();
+      const found = books.find((b) => bookSlug(b) === bookLink.dataset.book);
+      if (found) { closePops(); showPage(bookPageId(found)); }
+      return;
+    }
     const proj = e.target.closest('[data-project]');
     if (proj && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();

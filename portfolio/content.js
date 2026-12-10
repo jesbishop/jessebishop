@@ -23,12 +23,13 @@ export const profile = {
 
 // `blurb` is the one-line description under each title; add `url` to give the project page a link button.
 // `image` is the picture that follows the cursor when you hover the project (e.g. 'portfolio/keepr.jpg');
+// `video` plays muted in that hover card instead of `image` when set.
 // without one, a cover is made from `tint` and `logo`.
 // `wordmark` (an image with a transparent background) turns the `url` button into the project's
 // name drawn in its own lettering, in the page's text colour.
 // Projects with `about` open a project page in a glass panel; the rest open their `url`.
 export const projects = [
-  { title: 'Calliper', blurb: 'Capture any product online as a 3d model.', icon: 'straighten', tint: ['#ffffff', '#111111'], place: 'calliper', logo: 'portfolio/caliper-favicon.png', github: 'https://github.com/jesbishop/calliper',
+  { title: 'Calliper', blurb: 'Capture any product online as a 3d model.', icon: 'straighten', tint: ['#ffffff', '#111111'], place: 'calliper', logo: 'portfolio/caliper-favicon.png', video: 'portfolio/calliper-hover.mp4', github: 'https://github.com/jesbishop/calliper',
     role: 'Founder & designer', years: '2025 – now', location: 'Remote', url: '/calliper',
     about: ['Calliper captures any product online as a 3D model — paste a product page or upload photos, confirm measurements, and generate a GLB you can orbit in studio view.'] },
   { title: 'Scobe', blurb: 'Add a one-line description', icon: 'shield', tint: ['#7fb2d6', '#3a3a7a'], logo: 'portfolio/scobe-stroke.png', image: 'portfolio/scobe-logo.png', wordmark: 'portfolio/scobe-wordmark.webp', github: 'https://github.com/jesbishop',
@@ -42,74 +43,88 @@ export const writing = [
   { title: 'Notes on design tools', year: '2025', excerpt: 'Another placeholder entry with a short excerpt to show how the list reads.' },
 ];
 
-// Books on the 3D shelf. Click one to pull it off, open the cover, then land on its page.
-// `spine` / `cover` are hex colours for the 3D model; `about` is the page body.
+// Books on the shelf. Spines sit side by side; hover reveals the front cover; click opens the page.
+// `coverArt` is the front-cover image; `spine` / `accent` colour the spine strip.
 export const books = [
   {
     title: 'The User Illusion',
     author: 'Tor Nørretranders',
     year: '1991',
     slug: 'the-user-illusion',
-    spine: '#1e3a5f',
-    cover: '#14283f',
-    page: '#f4efe6',
-    accent: '#d4a84b',
+    spine: '#141414',
+    accent: '#f06a16',
+    ink: '#f06a16',
+    coverArt: 'portfolio/books/user-illusion.jpg',
     blurb: 'Consciousness as a narrow user interface for a much larger mind.',
     about: [
       'Tor Nørretranders’ The User Illusion argues that conscious experience is a late, compressed summary of the vast sensory and neural work happening underneath — a user interface for the mind, not the whole machine.',
       'I keep it on the shelf because it reframes how products should feel: most of the work stays invisible. What matters is the clear, sparse surface a person actually meets.',
     ],
+    buy: 'https://www.penguinrandomhouse.com/books/330619/the-user-illusion-by-tor-norretranders/',
   },
   {
-    title: 'Designing for delight',
-    author: 'Jesse Bishop',
-    year: '2026',
-    slug: 'designing-for-delight',
-    spine: '#5c2a2a',
-    cover: '#3d1c1c',
-    page: '#f7f1ea',
-    accent: '#e8b4a0',
-    blurb: 'A placeholder note about the small details that make a product feel alive.',
+    title: 'The Design of Everyday Things',
+    author: 'Don Norman',
+    year: '2013',
+    slug: 'the-design-of-everyday-things',
+    spine: '#f0c800',
+    accent: '#111111',
+    ink: '#111111',
+    coverArt: 'portfolio/books/design-everyday-things.jpg',
+    blurb: 'Why usable design is a cognitive problem, not a user failure.',
     about: [
-      'Placeholder writing — swap this for the real essay in content.js.',
-      'This book is on the shelf so you can try pulling another volume besides The User Illusion.',
+      'Don Norman’s classic shows how bad interfaces make capable people feel clumsy — and how visibility, feedback, and natural mappings fix that.',
+      'It is the book I return to when a product starts blaming the person instead of the system.',
     ],
+    buy: 'https://www.amazon.com/Design-Everyday-Things-Revised-Expanded/dp/0465050654',
   },
   {
-    title: 'Why small interactions matter',
-    author: 'Jesse Bishop',
-    year: '2025',
-    slug: 'why-small-interactions-matter',
-    spine: '#2f4a3c',
-    cover: '#1f3228',
-    page: '#eef3ee',
-    accent: '#8fbf9a',
-    blurb: 'A placeholder note on micro-interactions and craft.',
-    about: ['Placeholder writing — swap this for the real essay in content.js.'],
+    title: 'Democracy for Realists',
+    author: 'Christopher H. Achen & Larry M. Bartels',
+    year: '2017',
+    slug: 'democracy-for-realists',
+    spine: '#e45a28',
+    accent: '#111111',
+    ink: '#111111',
+    coverArt: 'portfolio/books/democracy-for-realists.jpg',
+    blurb: 'Why elections do not produce responsive government.',
+    about: [
+      'Achen and Bartels argue that the folk theory of democracy — informed voters choosing policy — does not match how people actually vote.',
+      'Identity, group loyalty, and retrospective judgment do more work than issue deliberation. The book is a clear-eyed reset for anyone designing civic products.',
+    ],
+    buy: 'https://www.amazon.com/dp/0691178240',
   },
   {
-    title: 'Notes on design tools',
-    author: 'Jesse Bishop',
-    year: '2025',
-    slug: 'notes-on-design-tools',
-    spine: '#3b2f52',
-    cover: '#261e36',
-    page: '#f1eef7',
-    accent: '#b5a0e0',
-    blurb: 'A placeholder note on the tools behind the work.',
-    about: ['Placeholder writing — swap this for the real essay in content.js.'],
+    title: 'Lincoln',
+    author: 'David Herbert Donald',
+    year: '1995',
+    slug: 'lincoln',
+    spine: '#ece7dc',
+    accent: '#1a1a1a',
+    ink: '#1a1a1a',
+    coverArt: 'portfolio/books/lincoln.jpg',
+    blurb: 'A grounded biography of Abraham Lincoln.',
+    about: [
+      'David Herbert Donald’s Lincoln stays close to the man as he actually moved through Illinois politics, wartime cabinet rooms, and the slow making of emancipation.',
+      'It is patient history — less myth, more texture — which is why it stays on the shelf.',
+    ],
+    buy: 'https://www.walmart.com/ip/LINCOLN-9780684825359/376049',
   },
   {
-    title: 'Playful systems',
-    author: 'Jesse Bishop',
-    year: '2024',
-    slug: 'playful-systems',
-    spine: '#4a3a28',
-    cover: '#322618',
-    page: '#f6f0e6',
-    accent: '#c4a574',
-    blurb: 'A placeholder volume to fill out the shelf.',
-    about: ['Placeholder writing — swap this for a real book or essay in content.js.'],
+    title: 'Astrophysics for People in a Hurry',
+    author: 'Neil deGrasse Tyson',
+    year: '2017',
+    slug: 'astrophysics-for-people-in-a-hurry',
+    spine: '#0b1c3d',
+    accent: '#e8d48a',
+    ink: '#e8d48a',
+    coverArt: 'portfolio/books/astrophysics-hurry.jpg',
+    blurb: 'The cosmos, cut down to what you can finish on a commute.',
+    about: [
+      'Neil deGrasse Tyson packs the universe into short essays — matter, light, spacetime, and our place in all of it — without drowning you in equations.',
+      'I keep it for the tone: dense ideas delivered with clarity and a little wit.',
+    ],
+    buy: 'https://www.walmart.com/ip/Astrophysics-for-People-in-a-Hurry-9780393609394/55521019',
   },
 ];
 
