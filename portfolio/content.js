@@ -44,7 +44,7 @@ export const writing = [
 ];
 
 // Books on the shelf. Spines sit side by side; hover reveals the front cover; click opens the page.
-// `coverArt` is the front-cover image; `spine` / `accent` colour the spine strip.
+// `coverArt` is the front cover; `spineArt` is the photographed/printed spine side.
 export const books = [
   {
     title: 'The User Illusion',
@@ -54,6 +54,7 @@ export const books = [
     spine: '#141414',
     accent: '#f06a16',
     ink: '#f06a16',
+    spineArt: 'portfolio/books/user-illusion-spine.jpg',
     coverArt: 'portfolio/books/user-illusion.jpg',
     blurb: 'Consciousness as a narrow user interface for a much larger mind.',
     about: [
@@ -70,6 +71,7 @@ export const books = [
     spine: '#f0c800',
     accent: '#111111',
     ink: '#111111',
+    spineArt: 'portfolio/books/design-everyday-things-spine.jpg',
     coverArt: 'portfolio/books/design-everyday-things.jpg',
     blurb: 'Why usable design is a cognitive problem, not a user failure.',
     about: [
@@ -86,6 +88,7 @@ export const books = [
     spine: '#e45a28',
     accent: '#111111',
     ink: '#111111',
+    spineArt: 'portfolio/books/democracy-for-realists-spine.jpg',
     coverArt: 'portfolio/books/democracy-for-realists.jpg',
     blurb: 'Why elections do not produce responsive government.',
     about: [
@@ -102,6 +105,7 @@ export const books = [
     spine: '#ece7dc',
     accent: '#1a1a1a',
     ink: '#1a1a1a',
+    spineArt: 'portfolio/books/lincoln-spine.jpg',
     coverArt: 'portfolio/books/lincoln.jpg',
     blurb: 'A grounded biography of Abraham Lincoln.',
     about: [
@@ -118,6 +122,7 @@ export const books = [
     spine: '#0b1c3d',
     accent: '#e8d48a',
     ink: '#e8d48a',
+    spineArt: 'portfolio/books/astrophysics-hurry-spine.jpg',
     coverArt: 'portfolio/books/astrophysics-hurry.jpg',
     blurb: 'The cosmos, cut down to what you can finish on a commute.',
     about: [

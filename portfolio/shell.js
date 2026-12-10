@@ -368,12 +368,15 @@ const bookFromPage = (i) => (isBookPage(i) ? books.find((b) => bookPageId(b) ===
 
 function bookSpine(book) {
   const ink = book.ink || book.accent || '#fff';
+  const spineFace = book.spineArt
+    ? `<img class="spine-art" src="${esc(book.spineArt)}" alt="" draggable="false" />`
+    : `<span class="spine-title">${esc(book.title)}</span><span class="spine-author">${esc(book.author.split('&')[0].trim().split(' ').pop())}</span>`;
   return `<a class="spine-book" href="#/bookshelf/${esc(bookSlug(book))}" data-book="${esc(bookSlug(book))}" style="--spine:${esc(book.spine)};--spine-ink:${esc(ink)};--spine-accent:${esc(book.accent || ink)}" aria-label="${esc(book.title)} by ${esc(book.author)}">
-    <span class="spine-edge" aria-hidden="true"></span>
-    <span class="spine-face">
-      <span class="spine-title">${esc(book.title)}</span>
-      <span class="spine-author">${esc(book.author.split('&')[0].trim().split(' ').pop())}</span>
+    <span class="book-block" aria-hidden="true">
+      <span class="book-pages"></span>
+      <span class="book-top"></span>
     </span>
+    <span class="spine-face">${spineFace}</span>
     <span class="spine-cover">
       <img src="${esc(book.coverArt)}" alt="" draggable="false" />
     </span>
@@ -381,16 +384,12 @@ function bookSpine(book) {
 }
 
 function renderBookshelf() {
-  return `<section class="sec bookshelf" aria-label="Bookshelf" data-bookshelf>
-    <header class="cx-head bp-head"><h1>Bookshelf</h1>
-      <p class="bp-intro">A few volumes I keep close. Hover a spine for the cover; click to open it.</p>
-      <p class="bp-count">${books.length} ${books.length === 1 ? 'book' : 'books'}</p></header>
+  return `<section class="sec bookshelf books-only" aria-label="Bookshelf" data-bookshelf>
     <div class="spine-shelf-wrap">
       <div class="spine-shelf" role="list">
         ${books.map((book) => `<div class="spine-slot" role="listitem">${bookSpine(book)}</div>`).join('')}
       </div>
     </div>
-    <p class="shelf-hint">Hover any spine to see the front cover.</p>
   </section>`;
 }
 
