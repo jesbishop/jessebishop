@@ -42,6 +42,77 @@ export const writing = [
   { title: 'Notes on design tools', year: '2025', excerpt: 'Another placeholder entry with a short excerpt to show how the list reads.' },
 ];
 
+// Books on the 3D shelf. Click one to pull it off, open the cover, then land on its page.
+// `spine` / `cover` are hex colours for the 3D model; `about` is the page body.
+export const books = [
+  {
+    title: 'The User Illusion',
+    author: 'Tor Nørretranders',
+    year: '1991',
+    slug: 'the-user-illusion',
+    spine: '#1e3a5f',
+    cover: '#14283f',
+    page: '#f4efe6',
+    accent: '#d4a84b',
+    blurb: 'Consciousness as a narrow user interface for a much larger mind.',
+    about: [
+      'Tor Nørretranders’ The User Illusion argues that conscious experience is a late, compressed summary of the vast sensory and neural work happening underneath — a user interface for the mind, not the whole machine.',
+      'I keep it on the shelf because it reframes how products should feel: most of the work stays invisible. What matters is the clear, sparse surface a person actually meets.',
+    ],
+  },
+  {
+    title: 'Designing for delight',
+    author: 'Jesse Bishop',
+    year: '2026',
+    slug: 'designing-for-delight',
+    spine: '#5c2a2a',
+    cover: '#3d1c1c',
+    page: '#f7f1ea',
+    accent: '#e8b4a0',
+    blurb: 'A placeholder note about the small details that make a product feel alive.',
+    about: [
+      'Placeholder writing — swap this for the real essay in content.js.',
+      'This book is on the shelf so you can try pulling another volume besides The User Illusion.',
+    ],
+  },
+  {
+    title: 'Why small interactions matter',
+    author: 'Jesse Bishop',
+    year: '2025',
+    slug: 'why-small-interactions-matter',
+    spine: '#2f4a3c',
+    cover: '#1f3228',
+    page: '#eef3ee',
+    accent: '#8fbf9a',
+    blurb: 'A placeholder note on micro-interactions and craft.',
+    about: ['Placeholder writing — swap this for the real essay in content.js.'],
+  },
+  {
+    title: 'Notes on design tools',
+    author: 'Jesse Bishop',
+    year: '2025',
+    slug: 'notes-on-design-tools',
+    spine: '#3b2f52',
+    cover: '#261e36',
+    page: '#f1eef7',
+    accent: '#b5a0e0',
+    blurb: 'A placeholder note on the tools behind the work.',
+    about: ['Placeholder writing — swap this for the real essay in content.js.'],
+  },
+  {
+    title: 'Playful systems',
+    author: 'Jesse Bishop',
+    year: '2024',
+    slug: 'playful-systems',
+    spine: '#4a3a28',
+    cover: '#322618',
+    page: '#f6f0e6',
+    accent: '#c4a574',
+    blurb: 'A placeholder volume to fill out the shelf.',
+    about: ['Placeholder writing — swap this for a real book or essay in content.js.'],
+  },
+];
+
 // Sample gallery photos. Use the dimensions of the local image file.
 export const gallery = [
   { src: 'portfolio/gallery/1015.jpg', width: 700, height: 920, credit: 'Alexey Topolyanskiy', url: 'https://unsplash.com/photos/-oWyJoSqBRM' },
