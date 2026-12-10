@@ -308,7 +308,7 @@ function buildShell() {
   chatPane('chat', 'Ask my AI', `<span class="msg-ava">${ROBOT}</span>`, `
     <div class="chat-log" id="chat-log" aria-live="polite"></div>
     <div class="chat-suggest" id="chat-suggest">
-      ${['What do you work on?', 'Tell me about Caliper', 'How can I reach you?'].map((s) => `<button class="s-chip">${esc(s)}</button>`).join('')}
+      ${['What do you work on?', 'Tell me about Calliper', 'How can I reach you?'].map((s) => `<button class="s-chip">${esc(s)}</button>`).join('')}
     </div>
     ${sidebarComposer('chat', 'Ask anything about my work…')}`);
   const preview = (stage, id) => renderComponentPreview(stage, id, 30);
@@ -342,7 +342,7 @@ function buildShell() {
   document.addEventListener('comp-chat', onCompChat);
 }
 
-// ---- pages: home, or a project as a page of its own (#/caliper) ----------------
+// ---- pages: home, or a project as a page of its own (#/calliper) ----------------
 const slug = (p) => p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const projectFromHash = () => {
   const i = projects.findIndex((p) => `#/${slug(p)}` === location.hash);
