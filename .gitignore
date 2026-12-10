@@ -11,3 +11,4 @@ tmp-*.svg
 tmp-*.png
 tmp-*.html
 .portfolio/
+.vercel

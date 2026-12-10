@@ -67,10 +67,15 @@ export function initHoverCard(area, selector, renderCover) {
   }
 
   area.addEventListener('pointerover', (event) => {
-    if (event.pointerType !== 'touch') show(event.target.closest(selector), event);
+    if (event.pointerType === 'touch') return;
+    // logo-only hover: no overhead preview (Scobe / Caliper favicons)
+    if (event.target.closest('.thumb.logo')) { hide(); return; }
+    show(event.target.closest(selector), event);
   });
   area.addEventListener('pointermove', (event) => {
-    if (active && event.pointerType !== 'touch') position(active, event);
+    if (!active || event.pointerType === 'touch') return;
+    if (event.target.closest('.thumb.logo')) { hide(); return; }
+    position(active, event);
   });
   area.addEventListener('pointerleave', hide);
   area.addEventListener('focusin', (event) => {

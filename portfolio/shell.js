@@ -9,7 +9,7 @@ import { playIntro } from './intro.js';
 import { initCardLab } from './cardlab.js';
 import { initCrosshairLab } from './crosshair.js';
 import { COMPONENTS, BUILDER, initBuilderLab, broadcastTheme, labs, pending, customThumb, customStage, escapeClose, store as labStore, ROBOT } from './complab.js';
-import { renderBrowse, initBrowse, mountAgentPill, playDither, playDitherWave } from './browse.js';
+import { renderBrowse, initBrowse, mountAgentPill } from './browse.js';
 import { cardPreview, cardThumb } from './cardlab.js';
 import { initMenus } from './menu.js';
 import { crosshairPreview, crosshairThumb } from './crosshair.js';
@@ -46,6 +46,10 @@ function avatarInner() {
 }
 // a project's favicon when it has one, otherwise its coloured icon tile
 function projThumb(p) {
+  // Caliper: solid C. mark with the live app's flickering rainbow sweep on hover
+  if (p.place === 'caliper' || /caliper/i.test(p.logo || '')) {
+    return `<span class="thumb logo caliper-mark" aria-hidden="true"><span class="caliper-glyph"></span></span>`;
+  }
   return p.logo ? `<span class="thumb logo"><img src="${esc(p.logo)}" alt="" draggable="false" /></span>` : thumb(p.tint, p.icon);
 }
 // the preview over a project row: `video`, then `image`,
@@ -116,24 +120,18 @@ function projHero(p) {
     : '';
   return `<figure class="pp-hero${p.image ? ' has-shot' : ''}"><span class="pp-hero-media">${mark}${shot}</span></figure>`;
 }
-// Project page body only — other projects live in the sticky bottom-left dock.
+// Project page: current project, then the other projects listed at the bottom.
 function renderProjectPage(i) {
   const p = projects[i];
+  const others = projects.map((q, j) => (j === i ? '' : projRow(q, j))).join('');
   return `
   <section class="sec intro" data-sec="about">
     ${projHero(p)}
     <h1 class="headline big"><span>${esc(p.title)}.</span> <span class="muted">${esc(p.blurb)}</span></h1>
     ${projectBody(p)}
   </section>
+  ${others ? `<section class="sec" data-sec="projects"><header class="sec-head"><h2>More projects</h2></header><ul class="list project-list">${others}</ul></section>` : ''}
   ${renderFooter()}`;
-}
-const dockRow = (p, i) => `
-  <li><a class="project-dock-item" href="#/${slug(p)}" data-project="${i}">
-    ${projThumb(p)}
-    <span class="project-dock-copy"><b>${esc(p.title)}</b></span>
-  </a></li>`;
-function renderProjectDock(active) {
-  return `<ul class="project-dock-list">${projects.map((p, i) => (i === active ? '' : dockRow(p, i))).join('')}</ul>`;
 }
 function renderGallery() {
   return `
@@ -189,11 +187,11 @@ const allSections = () => renderIntro() + renderProjects() + renderCardLab() + r
 // Layout skeleton
 // ---------------------------------------------------------------------------
 const COMPONENTS_MARK = `<svg class="rail-mark rail-comps" viewBox="0 0 24 24" aria-hidden="true">
-    <g fill="none" stroke="currentColor" stroke-width="1.5">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
       <rect class="rail-comps-a" x="3.5" y="3.5" width="7" height="7" rx="2" />
       <circle class="rail-comps-b" cx="17" cy="7" r="3.5" />
-      <rect class="rail-comps-c" x="3.5" y="13.5" width="7" height="7" rx="2" />
-      <rect class="rail-comps-d" x="13.5" y="13.5" width="7" height="7" rx="2" />
+      <path class="rail-comps-c" d="M7 13.4 10.4 15.35v3.3L7 20.6 3.6 18.65v-3.3Z" />
+      <path class="rail-comps-d" d="M17 13.5 20.5 20.5h-7Z" />
     </g>
   </svg>`;
 
@@ -244,12 +242,7 @@ function buildShell() {
   // the home page, and a slot for whichever project is open as a page
   page.innerHTML = `<div class="page-col home">${allSections()}</div><div class="page-col project-page" hidden></div>`;
 
-  const dock = document.createElement('aside');
-  dock.id = 'project-dock';
-  dock.hidden = true;
-  dock.setAttribute('aria-label', 'More projects');
-
-  document.body.prepend(rail, page, dock);
+  document.body.prepend(rail, page);
   agentPill = mountAgentPill();
   initGlass();
   const gallerySection = $('.home-gallery', page);
@@ -452,25 +445,6 @@ let pageIndex = null, homeScroll = 0, agentPill = null;
 let pendingMorph = null; // { rect, project } captured from the clicked favicon
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function syncProjectDock(active) {
-  const dock = $('#project-dock');
-  if (!dock) return;
-  const onProject = typeof active === 'number';
-  const show = onProject && projects.length >= 2;
-  if (show) {
-    dock.innerHTML = renderProjectDock(active);
-    dock.dataset.active = String(active);
-    if (dock.hidden) {
-      dock.hidden = false;
-      playDitherWave(dock);
-      playDither(dock, 'in');
-    }
-    return;
-  }
-  if (dock.hidden) return;
-  playDither(dock, 'out').then(() => { dock.hidden = true; });
-}
-
 // Fly the favicon from its list position into the project hero, then reveal the page image.
 function morphProjectHero(fromRect, hero, project) {
   document.querySelectorAll('.project-morph').forEach((el) => el.remove());
@@ -626,7 +600,6 @@ function showPage(i, push = true) {
   else initHomeLabs();
   home.hidden = i !== null;
   proj.hidden = i === null;
-  syncProjectDock(i);
   const shown = i === null ? home : proj;
   const morph = pendingMorph;
   pendingMorph = null;
@@ -664,19 +637,17 @@ function showPage(i, push = true) {
 const body = document.body;
 const root = document.documentElement;
 
-// Dark (dos navy) or light (white + navy ink). Theme button toggles on click — no picker popup.
+// Navy (dark) or light. Theme button toggles on click — no picker popup.
 const THEMES = [
-  { id: 'dark', label: 'Dark', icon: 'dark_mode', base: 'dark', skin: 'dos' },
+  { id: 'navy', label: 'Navy', icon: 'dark_mode', base: 'dark', skin: 'dos' },
   { id: 'light', label: 'Light', icon: 'light_mode', base: 'light', skin: null },
 ];
-const themeOf = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
-function setTheme(id, animate) {
-  // theme change dissolves in through a pixel dither (shell.css ::view-transition-new)
-  if (animate && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const vt = document.startViewTransition(() => setTheme(id));
-    vt.ready.catch(() => {}); vt.finished.catch(() => {});
-    return;
-  }
+const themeOf = (id) => {
+  // older builds stored dark/black; both map to navy now
+  if (id === 'dark' || id === 'black') return THEMES.find((t) => t.id === 'navy');
+  return THEMES.find((t) => t.id === id) || THEMES[0];
+};
+function setTheme(id) {
   const t = themeOf(id);
   const base = t.base || t.id;
   root.dataset.theme = base;
@@ -685,15 +656,17 @@ function setTheme(id, animate) {
   broadcastTheme(base);
   const btn = $('#theme-btn');
   if (!btn) return;
+  const next = THEMES[(THEMES.findIndex((x) => x.id === t.id) + 1) % THEMES.length];
   btn.querySelector('.msr').textContent = t.icon;
-  btn.dataset.tip = t.id === 'dark' ? 'Switch to light' : 'Switch to dark';
+  btn.dataset.tip = `Switch to ${next.label.toLowerCase()}`;
   btn.setAttribute('aria-label', btn.dataset.tip);
 }
 const currentTheme = () => themeOf(store.get('glade-theme') || root.dataset.theme).id;
 
 function mountThemeToggle() {
   $('#theme-btn')?.addEventListener('click', () => {
-    setTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+    const i = THEMES.findIndex((t) => t.id === currentTheme());
+    setTheme(THEMES[(i + 1) % THEMES.length].id);
   });
 }
 
@@ -1202,11 +1175,35 @@ function wire() {
     const tile = frame?.closest('.comp-tile');
     if (tile) { closePops(); showPage(tile.dataset.component); }
   });
+
+  // Caliper mark: one rainbow flicker on enter, then solid again even if the pointer stays
+  const flashCaliper = (mark) => {
+    if (!mark || mark.dataset.flashLock || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    mark.dataset.flashLock = '1';
+    mark.classList.add('is-flashing');
+    const glyph = mark.querySelector('.caliper-glyph');
+    const end = () => mark.classList.remove('is-flashing');
+    if (glyph) glyph.addEventListener('animationend', end, { once: true });
+    else end();
+  };
+  document.body.addEventListener('pointerenter', (e) => {
+    const mark = e.target.closest?.('.caliper-mark');
+    if (!mark) return;
+    if (e.relatedTarget && mark.contains(e.relatedTarget)) return;
+    flashCaliper(mark);
+  }, true);
+  document.body.addEventListener('pointerleave', (e) => {
+    const mark = e.target.closest?.('.caliper-mark');
+    if (!mark) return;
+    if (e.relatedTarget && mark.contains(e.relatedTarget)) return;
+    delete mark.dataset.flashLock;
+    mark.classList.remove('is-flashing');
+  }, true);
 }
 
 buildShell();
 wire();
-setTheme('dark'); // every visit opens in the dark theme
+setTheme(store.get('glade-theme') || 'navy');
 initColorPicker();
 setActive('about');
 if (projectFromHash() !== null) showPage(projectFromHash(), false); // a shared link to a project page
