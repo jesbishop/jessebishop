@@ -1,6 +1,6 @@
 // Portfolio shell: icon rail, full-page portfolio, and a resizable side drawer
 // for the AI chat (stub), search and project pages. Plus light/dark theme.
-import { profile, projects, gallery, pages, books } from './content.js';
+import { profile, projects, gallery, pages, books } from './content.js?v=books3d10';
 import { ask } from './chat.js';
 import { initGlass } from './glass.js';
 import { initSidebarPane } from './glasspop.js';
@@ -359,6 +359,31 @@ const bookPageId = (b) => `book:${bookSlug(b)}`;
 const isBookPage = (i) => typeof i === 'string' && i.startsWith('book:');
 const bookFromPage = (i) => (isBookPage(i) ? books.find((b) => bookPageId(b) === i) : null);
 
+let disposeBookshelf = null;
+let bookshelfMount = 0;
+
+function tearDownBookshelf() {
+  bookshelfMount += 1;
+  disposeBookshelf?.();
+  disposeBookshelf = null;
+}
+
+async function mountBookshelf(host) {
+  tearDownBookshelf();
+  if (!host) return;
+  const token = bookshelfMount;
+  const { initBookshelf3D } = await import('./bookshelf3d.js?v=books3d10');
+  if (token !== bookshelfMount || !host.isConnected) return;
+  disposeBookshelf = initBookshelf3D(host, {
+    books,
+    slugOf: bookSlug,
+    onOpen: (book, from) => {
+      pendingBookMorph = from || null;
+      showPage(bookPageId(book));
+    },
+  });
+}
+
 function bookSpine(book) {
   const ink = book.ink || book.accent || '#fff';
   const spineFace = book.spineArt
@@ -378,12 +403,22 @@ function bookSpine(book) {
 
 function renderBookshelf() {
   return `<section class="sec bookshelf books-only" aria-label="Bookshelf" data-bookshelf>
-    <div class="spine-shelf-wrap">
-      <div class="spine-shelf" role="list">
-        ${books.map((book) => `<div class="spine-slot" role="listitem">${bookSpine(book)}</div>`).join('')}
-      </div>
-    </div>
+    <div class="shelf-stage" data-shelf-stage></div>
+    <ul class="shelf-access">
+      ${books.map((book) => `<li><a href="#/bookshelf/${esc(bookSlug(book))}" data-book="${esc(bookSlug(book))}">${esc(book.title)} by ${esc(book.author)}</a></li>`).join('')}
+    </ul>
   </section>`;
+}
+
+function fitBookSquare(root) {
+  const hero = root?.querySelector?.('.book-hero.has-art') || (root?.matches?.('.book-hero.has-art') ? root : null);
+  if (!hero) return;
+  const width = hero.clientWidth;
+  if (width > 0) hero.style.height = `${width}px`;
+  if (!fitBookSquare.bound) {
+    fitBookSquare.bound = true;
+    window.addEventListener('resize', () => fitBookSquare(document));
+  }
 }
 
 function renderBookPage(book) {
@@ -394,7 +429,7 @@ function renderBookPage(book) {
   <section class="sec intro book-page" data-sec="about">
     <p class="book-back"><a class="cx-back" href="#/bookshelf" data-bookshelf-back>${icon('arrow_back')}Bookshelf</a></p>
     <figure class="pp-hero ready book-hero${book.coverArt ? ' has-art' : ''}" style="--book-cover:${esc(book.spine)};--book-accent:${esc(book.accent)}">
-      <span class="pp-hero-media book-hero-card">${cover}</span>
+      <span class="book-hero-square">${cover}</span>
     </figure>
     <h1 class="headline big"><span>${esc(book.title)}.</span> <span class="muted">${esc(book.blurb)}</span></h1>
     <dl class="pp-facts">
@@ -443,6 +478,7 @@ function fillCards(scope) {
 }
 let pageIndex = null, homeScroll = 0, agentPill = null;
 let pendingMorph = null; // { rect, project } captured from the clicked favicon
+let pendingBookMorph = null; // cover rect captured from the clicked shelf book
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Fly the favicon from its list position into the project hero, then reveal the page image.
@@ -525,6 +561,88 @@ function morphProjectHero(fromRect, hero, project) {
     tl.to(flyer, { boxShadow: '0 0 0 rgba(0,0,0,0)', duration: 0.2 }, 0.5);
   });
 }
+
+function morphBookCover(from, art) {
+  const hero = art?.closest('.book-hero');
+  const page = art?.closest('.book-page');
+  const finish = () => {
+    hero?.classList.remove('morphing');
+    hero?.classList.add('ready');
+    const scroller = document.querySelector('#fullpage');
+    if (scroller) scroller.scrollTop = 0;
+  };
+  if (!art || !from?.width || reduceMotion()) {
+    finish();
+    return Promise.resolve();
+  }
+  hero?.classList.add('morphing');
+  page?.classList.add('book-arriving');
+
+  return new Promise((resolve) => {
+    const start = () => {
+      const dest = art.getBoundingClientRect();
+      if (!dest.width || !dest.height) {
+        finish();
+        resolve();
+        return;
+      }
+      const flyer = document.createElement('img');
+      flyer.className = 'book-cover-morph';
+      flyer.src = from.src || art.currentSrc || art.src;
+      flyer.alt = '';
+      flyer.setAttribute('aria-hidden', 'true');
+      document.body.append(flyer);
+      gsap.set(flyer, {
+        position: 'fixed',
+        left: from.left,
+        top: from.top,
+        width: from.width,
+        height: from.height,
+        objectFit: 'cover',
+        borderRadius: 3,
+        zIndex: 90,
+        pointerEvents: 'none',
+        rotate: -3,
+        transformOrigin: '50% 50%',
+        boxShadow: '0 18px 40px rgba(0,0,0,.28)',
+      });
+      const tl = gsap.timeline({
+        onComplete() {
+          flyer.remove();
+          page?.classList.remove('book-arriving');
+          finish();
+          resolve();
+        },
+      });
+      tl.to(flyer, {
+        left: (from.left + dest.left) / 2,
+        top: Math.max(12, Math.min(from.top, dest.top) - 18),
+        width: (from.width + dest.width) / 2,
+        height: (from.height + dest.height) / 2,
+        rotate: 2,
+        duration: 0.34,
+        ease: 'power2.out',
+      });
+      tl.to(flyer, {
+        left: dest.left,
+        top: dest.top,
+        width: dest.width,
+        height: dest.height,
+        rotate: 0,
+        borderRadius: 4,
+        boxShadow: '0 14px 28px rgba(40, 28, 16, .22)',
+        duration: 0.46,
+        ease: 'power3.inOut',
+      });
+    };
+    if (art.complete && art.naturalWidth) start();
+    else {
+      const timer = setTimeout(start, 1200);
+      art.addEventListener('load', () => { clearTimeout(timer); start(); }, { once: true });
+      art.addEventListener('error', () => { clearTimeout(timer); start(); }, { once: true });
+    }
+  });
+}
 let inlineComposer = null;
 const composerMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function animateInlineComposer(visible, restoreFocus = false) {
@@ -562,6 +680,7 @@ function showPage(i, push = true) {
     inlineComposer = null;
   }
   pops.comp.close();
+  tearDownBookshelf();
   if (pageIndex === null && i !== null) homeScroll = fp.scrollTop;
   pageIndex = i;
   const book = bookFromPage(i);
@@ -573,8 +692,13 @@ function showPage(i, push = true) {
     initBrowse(proj.firstElementChild, { cardHTML: compCardHTML, fill: fillCards });
   } else if (i === 'bookshelf') {
     proj.innerHTML = renderBookshelf();
+    mountBookshelf(proj.firstElementChild);
   } else if (book) {
     proj.innerHTML = renderBookPage(book);
+    fitBookSquare(proj);
+    const art = $('.book-hero-art', proj);
+    if (art && !art.complete) art.addEventListener('load', () => fitBookSquare(proj), { once: true });
+    requestAnimationFrame(() => fitBookSquare(proj));
   } else if (component) {
     proj.innerHTML = `<section class="sec cardlab comp-page" aria-label="${esc(component.name)}"></section>`;
     const lab = proj.firstElementChild;
@@ -603,17 +727,26 @@ function showPage(i, push = true) {
   const shown = i === null ? home : proj;
   const morph = pendingMorph;
   pendingMorph = null;
+  const bookMorph = pendingBookMorph;
+  pendingBookMorph = null;
   shown.classList.remove('enter');
   void shown.offsetWidth; // restart the entrance
   if (morph && typeof i === 'number') {
     shown.classList.add('enter', 'project-entering');
     const hero = $('.pp-hero', proj);
     morphProjectHero(morph.rect, hero, projects[i]).then(() => shown.classList.remove('project-entering'));
+  } else if (book && bookMorph) {
+    shown.classList.add('enter', 'book-entering');
+    morphBookCover(bookMorph, $('.book-hero-art', proj)).then(() => {
+      shown.classList.remove('book-entering');
+      fp.scrollTop = 0;
+    });
   } else {
     $('.pp-hero', proj)?.classList.add('ready');
     shown.classList.add('enter');
   }
   fp.scrollTop = i === null ? homeScroll : 0;
+  if (book) fitBookSquare(proj);
   if (push) {
     const url = i === null ? location.pathname + location.search
       : i === 'components' ? '#/components'
