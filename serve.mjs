@@ -51,6 +51,20 @@ async function cardApi(req, res) {
   }
 }
 
+// POST /api/chat {messages}: the "Ask my AI" chat, answering from about-me.md
+async function chatApi(req, res) {
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return json(res, 503, { error: 'No AI connected' });
+  let body = '';
+  for await (const chunk of req) { body += chunk; if (body.length > 20000) return json(res, 413, { error: 'Conversation too long' }); }
+  try {
+    const { chatReply } = await import('./chatgen.mjs');
+    json(res, 200, { reply: await chatReply(JSON.parse(body || '{}').messages) });
+  } catch (e) {
+    console.error(e);
+    json(res, e.status === 400 ? 400 : 502, { error: e.status === 400 ? e.message : 'The AI could not answer right now' });
+  }
+}
+
 // POST /api/crosshair {prompt}: crosshair settings from Claude (same rules as cards)
 async function crosshairApi(req, res) {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return json(res, 503, { error: 'No AI connected' });
@@ -146,12 +160,13 @@ http.createServer(async (req, res) => {
   if (new URL(req.url, 'http://x').pathname === '/api/component' && req.method === 'POST') return componentApi(req, res);
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (path === '/api/card' && req.method === 'POST') return cardApi(req, res);
+  if (path === '/api/chat' && req.method === 'POST') return chatApi(req, res);
   if (path === '/api/crosshair' && req.method === 'POST') return crosshairApi(req, res);
   if (path.endsWith('/')) path += 'index.html';
   const file = normalize(join(root, path));
   if (!file.startsWith(normalize(root))) { res.writeHead(403); return res.end(); }
   // never hand out dotfiles (.env.local holds the API key) or the server's own code
-  if (/(^|[\\/])\./.test(file.slice(normalize(root).length)) || /^[\\/]?[^\\/]+\.mjs$/.test(file.slice(normalize(root).length))) { res.writeHead(404); return res.end('Not found'); }
+  if (/(^|[\\/])\./.test(file.slice(normalize(root).length)) || /^[\\/]?[^\\/]+\.(mjs|md)$/.test(file.slice(normalize(root).length))) { res.writeHead(404); return res.end('Not found'); }
   try {
     const data = await readFile(file);
     // images may be drawn into WebGL by components installed on other sites, which needs CORS

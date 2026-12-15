@@ -3,7 +3,24 @@
   "headers": [
     {
       "source": "/(.*)\\.(png|jpg|jpeg|webp|svg)",
-      "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/chat.js": {
+      "includeFiles": "about-me.md"
+    }
+  },
+  "redirects": [
+    {
+      "source": "/about-me.md",
+      "destination": "/",
+      "permanent": false
     }
   ]
 }

@@ -1110,12 +1110,29 @@ function addMsg(who, text, log = $('#chat-log')) {
   log.scrollTop = log.scrollHeight;
   return m;
 }
+// the AI's reply as text, with email and web addresses turned into real links
+function linkify(p, text) {
+  p.replaceChildren();
+  const re = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|(https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    p.append(text.slice(last, m.index));
+    const a = document.createElement('a');
+    a.className = 'chat-link';
+    if (m[1]) { a.href = 'mailto:' + m[1]; a.textContent = m[1]; }
+    else { a.href = m[2]; a.textContent = m[2].replace(/^https?:\/\//, ''); a.target = '_blank'; a.rel = 'noopener'; }
+    p.append(a);
+    last = re.lastIndex;
+  }
+  p.append(text.slice(last));
+}
 let chatStarted = false;
 let lastGeneralChat = null;
+const chatHistory = []; // the conversation so far, so follow-up questions make sense
 function renderChatIntro() {
   if (chatStarted) return;
   chatStarted = true;
-  addMsg('ai', `Hi! I’m ${profile.name.split(' ')[0]}’s AI assistant. Soon I’ll be able to answer questions about the work in this portfolio. I’m not hooked up yet, but you can try the box below.`);
+  addMsg('ai', `Hi! I’m ${profile.name.split(' ')[0]}’s AI assistant. Ask me anything about ${profile.name.split(' ')[0]}’s work, background, or how ${profile.name.split(' ')[0]} likes to work.`);
 }
 async function sendChat(text) {
   text = text.trim();
@@ -1125,9 +1142,10 @@ async function sendChat(text) {
   addMsg('user', text);
   const pending = addMsg('ai', '…');
   pending.classList.add('typing');
-  const reply = await ask(text);
+  const reply = await ask(text, chatHistory);
+  chatHistory.push({ role: 'user', text }, { role: 'assistant', text: reply });
   pending.classList.remove('typing');
-  pending.querySelector('p').textContent = reply;
+  linkify(pending.querySelector('p'), reply);
 }
 
 // --- search ---------------------------------------------------------------

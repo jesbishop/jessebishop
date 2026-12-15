@@ -2288,3 +2288,7 @@ a.cx-back .msr { font-size: 18px; margin: 0; }
 .search-cover { display: grid !important; place-items: center; padding: 0; box-sizing: border-box; overflow: hidden; }
 .search-cover img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 1.5px; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
 .search-group .logo.search-cover img { position: static; inset: auto; width: auto !important; height: auto !important; max-width: 26px !important; max-height: 27px !important; }
+
+/* links inside Ask my AI replies (email, X, etc.) */
+.msg .chat-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); word-break: break-all; }
+.msg .chat-link:hover { text-decoration-color: currentColor; }
