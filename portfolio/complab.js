@@ -273,7 +273,7 @@ export function mountLab(section, spec) {
 
   section.innerHTML = `
     ${spec.detail
-      ? `<a class="cx-back" href="#/components" data-component="components">${ic('arrow_back')}Components</a><header class="cx-head"><h1>${esc(meta.name)}</h1><p>${esc(meta.desc)}</p></header>`
+      ? `<a class="cx-back" href="#/components" data-component="components" aria-label="Back to components" title="Components">${ic('arrow_back')}</a><header class="cx-head"><h1>${esc(meta.name)}</h1><p>${esc(meta.desc)}</p></header>`
       : `<header class="sec-head cx-sec-head"><h2>${link(meta, `${esc(meta.name)}${ic('arrow_outward')}`, 'cx-open')}</h2></header>`}
     <div class="cl-bar">
       <div class="cl-tabs" role="tablist"><button class="cl-tab on" data-view="preview">${ic('visibility')}Preview</button><button class="cl-tab" data-view="code">${ic('code')}Code</button></div>

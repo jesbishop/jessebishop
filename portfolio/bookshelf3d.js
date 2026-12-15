@@ -170,7 +170,16 @@ function loadTexture(loader, url) {
   });
 }
 
+// cover shapes are measured once and remembered, so the shelf can open straight away
+const coverAspects = new Map();
+export function warmCovers(list) { list.forEach((b) => measureCover(b.coverArt)); }
 function measureCover(url) {
+  if (coverAspects.has(url)) return coverAspects.get(url);
+  const p = measureCoverOnce(url);
+  coverAspects.set(url, p);
+  return p;
+}
+function measureCoverOnce(url) {
   return new Promise((resolve) => {
     if (!url) {
       resolve(0.66);
@@ -410,12 +419,13 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
       mesh.userData.slot = slot;
       mesh.userData.age = 0;
       mesh.userData.enter = reduce ? 1 : 0;
-      mesh.userData.enterDelay = groupIndex * 0.16 + slot * 0.055;
+      mesh.userData.enterDelay = groupIndex * 0.06 + slot * 0.025;
+      // every book slides in from the right, turned a little, and settles into its place
       mesh.userData.enterFrom = {
-        x: x + (groupIndex === 0 ? -1.7 : groupIndex === 1 ? 1.7 : 0),
-        y: baseY - (groupIndex === 2 ? 1.85 : 1.2),
-        z: z - 1.35,
-        yaw: item.spec.yaw + (groupIndex === 1 ? -0.85 : 0.85),
+        x: x + 0.9,
+        y: baseY,
+        z: z - 0.6,
+        yaw: item.spec.yaw - 0.25,
       };
       const shadow = new THREE.Mesh(
         new THREE.PlaneGeometry(item.spec.d * 0.95, item.spec.t * 2.4),
@@ -462,12 +472,14 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
     placeRow(left, -topSpan / 2 + leftSpan / 2, 0.15, 0);
     placeRow(right, topSpan / 2 - rightSpan / 2, 0.15, 1);
     const tallest = Math.max(...prepared.map((item) => item.spec.h), 2.4);
-    placeRow(below, 0, 0.15 - tallest - 0.62, 2);
+    placeRow(below, -topSpan / 2 + rowSpan(below, gap) / 2, 0.15 - tallest - 0.62, 2);
     built = true;
     size();
   }
 
-  Promise.all(books.map((book) => measureCover(book.coverArt))).then((aspects) => {
+  // never wait long: a cover that hasn't loaded yet uses the usual book shape
+  const quick = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r(0.66), 120))]);
+  Promise.all(books.map((book) => quick(measureCover(book.coverArt)))).then((aspects) => {
     if (!alive) return;
     build(aspects);
   });
@@ -517,8 +529,11 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
     const tallest = Math.max(...roots.map((root) => root.userData.spec.h), 2.4);
     // Match the earlier single-row shelf, where a standing book filled most of the view.
     // Width is free to grow past the stage; the groups stay at that book size.
-    const pixelsPerUnit = (height * 0.607) / tallest;
-    const pad = 0.85;
+    // shrink a little (never below 78%) so both top groups fit the width without scrolling
+    const tallPPU = (height * 0.5) / tallest;
+    const fitPPU = width / (bounds.x + 2.6);
+    const pixelsPerUnit = Math.min(tallPPU, Math.max(tallPPU * 0.4, fitPPU));
+    const pad = 1.2;
     const cssW = Math.max(width, Math.ceil((bounds.x + pad * 2) * pixelsPerUnit));
     let cssH = Math.max(height, Math.ceil((bounds.y + pad * 2) * pixelsPerUnit));
     const vFov = THREE.MathUtils.degToRad(camera.fov);
@@ -570,10 +585,41 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
       cssH = trimmedH;
       corners = frame(cssH);
     }
-    const minX = Math.min(...corners.map((corner) => corner.x));
-    const maxX = Math.max(...corners.map((corner) => corner.x));
     const minY = Math.min(...corners.map((corner) => corner.y));
-    stage.scrollLeft = Math.max(0, (minX + maxX) / 2 - width / 2);
+    // left-align the books: slide the camera so the leftmost visible book edge starts near the left
+    const leftmost = () => {
+      let min = Infinity;
+      const v = new THREE.Vector3();
+      roots.forEach((root) => {
+        const home = root.userData.home;
+        const keep = [root.position.clone(), root.rotation.clone(), root.scale.clone()];
+        root.position.set(home.x, home.y, home.z);
+        root.rotation.set(0, home.yaw, home.lean);
+        root.scale.setScalar(1);
+        root.updateMatrixWorld(true);
+        root.traverse((node) => {
+          const pos = node.isMesh && node.geometry?.attributes?.position;
+          if (!pos || node.material?.transparent) return;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld).project(camera);
+            min = Math.min(min, (v.x * 0.5 + 0.5) * cssW);
+          }
+        });
+        root.position.copy(keep[0]); root.rotation.copy(keep[1]); root.scale.copy(keep[2]);
+        root.updateMatrixWorld(true);
+      });
+      return min;
+    };
+    const openRoom = Math.max(...roots.map((root) => root.userData.spec.d)) * 0.55 * pixelsPerUnit;
+    const slide = (leftmost() - 32 - openRoom) / pixelsPerUnit;
+    if (slide > 0) {
+      camera.position.x += slide;
+      camera.userData.base.x += slide;
+      camera.userData.look.x += slide;
+      camera.lookAt(camera.userData.look);
+      camera.updateMatrixWorld(true);
+    }
+    stage.scrollLeft = 0;
     stage.scrollTop = 0;
     stage.dataset.shelfTop = String(Math.round(minY));
   }
@@ -734,7 +780,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
       const data = root.userData;
       if (data.enter < 1) {
         data.age += dt;
-        const raw = Math.min(1, Math.max(0, (data.age - data.enterDelay) / 0.92));
+        const raw = Math.min(1, Math.max(0, (data.age - data.enterDelay) / 0.9));
         data.enter = reduce ? 1 : 1 - Math.pow(1 - raw, 3);
       }
       const ease = reduce ? 1 : 1 - Math.exp(-dt * 10);
@@ -764,7 +810,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
       root.position.z = from.z + (hz - from.z) * enter;
       const hoverYaw = home.yaw + (Math.PI / 2 - 0.04 - home.yaw) * t;
       root.rotation.y = from.yaw + (hoverYaw - from.yaw) * enter;
-      root.rotation.x = (1 - enter) * 0.42 + 0.02 * t;
+      root.rotation.x = (1 - enter) * 0.1 + 0.02 * t;
       root.rotation.z = home.lean * (1 - t) * enter;
       const scale = (0.84 + 0.16 * enter) * (1 + t * 0.06);
       root.scale.setScalar(scale);

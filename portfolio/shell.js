@@ -83,7 +83,7 @@ const projRow = (p, i) => `
           <span class="row-main">
             <span class="project-title-line"><b data-preview-anchor>${esc(p.title)}</b>${p.role ? `<span class="project-role">${esc(p.role)}</span>` : ''}</span>
             <small>${esc(p.blurb)}</small>
-            ${p.years || p.location ? `<span class="project-facts">${[p.years, p.location].filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('')}</span>` : ''}
+            ${p.status || p.years || p.location ? `<span class="project-facts">${[p.status, p.years, p.location].filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('')}</span>` : ''}
           </span>
           ${icon('chevron_right', 'row-go')}
         </a></li>`;
@@ -368,6 +368,10 @@ function tearDownBookshelf() {
   disposeBookshelf = null;
 }
 
+// load the bookshelf code and cover sizes early, so opening it starts the books at once
+(window.requestIdleCallback || setTimeout)(() => {
+  import('./bookshelf3d.js?v=books3d10').then((m) => m.warmCovers?.(books)).catch(() => {});
+});
 async function mountBookshelf(host) {
   tearDownBookshelf();
   if (!host) return;
@@ -414,7 +418,7 @@ function fitBookSquare(root) {
   const hero = root?.querySelector?.('.book-hero.has-art') || (root?.matches?.('.book-hero.has-art') ? root : null);
   if (!hero) return;
   const width = hero.clientWidth;
-  if (width > 0) hero.style.height = `${width}px`;
+  if (width > 0) hero.style.height = `${Math.round(width * 0.68)}px`; // a wide rectangle, shorter than it is wide
   if (!fitBookSquare.bound) {
     fitBookSquare.bound = true;
     window.addEventListener('resize', () => fitBookSquare(document));
@@ -427,7 +431,7 @@ function renderBookPage(book) {
     : `<span class="book-hero-title">${esc(book.title)}</span><span class="book-hero-author">${esc(book.author)}</span>`;
   return `
   <section class="sec intro book-page" data-sec="about">
-    <p class="book-back"><a class="cx-back" href="#/bookshelf" data-bookshelf-back>${icon('arrow_back')}Bookshelf</a></p>
+    <p class="book-back"><a class="cx-back" href="#/bookshelf" data-bookshelf-back aria-label="Back to bookshelf" title="Bookshelf">${icon('arrow_back')}</a></p>
     <figure class="pp-hero ready book-hero${book.coverArt ? ' has-art' : ''}" style="--book-cover:${esc(book.spine)};--book-accent:${esc(book.accent)}">
       <span class="book-hero-square">${cover}</span>
     </figure>
@@ -478,6 +482,8 @@ function fillCards(scope) {
 }
 let pageIndex = null, homeScroll = 0, agentPill = null;
 let pendingMorph = null; // { rect, project } captured from the clicked favicon
+let compCameFrom = 'components'; // where a component page's back arrow leads
+let pendingCompMorph = null; // the clicked component card's preview rect
 let pendingBookMorph = null; // cover rect captured from the clicked shelf book
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -559,6 +565,38 @@ function morphProjectHero(fromRect, hero, project) {
       tl.to(flyer.querySelector('.project-morph-logo, .project-morph-mark'), { opacity: 0, duration: 0.22, ease: 'power1.in' }, 0.32);
     }
     tl.to(flyer, { boxShadow: '0 0 0 rgba(0,0,0,0)', duration: 0.2 }, 0.5);
+  });
+}
+
+// the component itself (not its box): the first visible element inside a preview stage
+function compPiece(stage) {
+  const box = stage?.querySelector('.kit-box') || stage;
+  const kids = [...(box?.children || [])].filter((el) => el.tagName !== 'STYLE' && el.tagName !== 'IFRAME' && el.getBoundingClientRect().width > 0);
+  return kids[0] || null;
+}
+
+// opening a component: just the component glides from its card to its place on the page,
+// growing smoothly, while the preview box and the rest of the page fade in around it
+function morphComponentStage(from, stage, page) {
+  if (!stage || !from?.width || reduceMotion()) return;
+  const others = [];
+  for (let el = stage; el && el !== page; el = el.parentElement) {
+    [...(el.parentElement?.children || [])].forEach((sib) => { if (sib !== el && !sib.hidden) others.push(sib); });
+  }
+  page.classList.add('comp-arriving');
+  requestAnimationFrame(() => {
+    const piece = compPiece(stage);
+    const to = piece?.getBoundingClientRect();
+    if (!to?.width) { page.classList.remove('comp-arriving'); return; }
+    const scale = from.width / to.width;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    gsap.set(others, { opacity: 0 });
+    gsap.timeline()
+      .fromTo(piece, { x: dx, y: dy, scale, transformOrigin: '50% 50%' },
+        { x: 0, y: 0, scale: 1, duration: 0.6, ease: 'expo.inOut', clearProps: 'transform' })
+      .add(() => page.classList.remove('comp-arriving'), 0.38)
+      .to(others, { opacity: 1, duration: 0.35, ease: 'power1.out', clearProps: 'opacity' }, 0.38);
   });
 }
 
@@ -686,7 +724,7 @@ function showPage(i, push = true) {
   const book = bookFromPage(i);
   fp.classList.toggle('component-scroll', typeof i === 'string');
   proj.querySelectorAll('.lab-detail').forEach((s) => s._cleanup?.());
-  agentPill.show(i === 'components');
+  agentPill.show(false);
   if (i === 'components') {
     proj.innerHTML = renderBrowse();
     initBrowse(proj.firstElementChild, { cardHTML: compCardHTML, fill: fillCards });
@@ -729,6 +767,8 @@ function showPage(i, push = true) {
   pendingMorph = null;
   const bookMorph = pendingBookMorph;
   pendingBookMorph = null;
+  const compMorph = pendingCompMorph;
+  pendingCompMorph = null;
   shown.classList.remove('enter');
   void shown.offsetWidth; // restart the entrance
   if (morph && typeof i === 'number') {
@@ -741,6 +781,9 @@ function showPage(i, push = true) {
       shown.classList.remove('book-entering');
       fp.scrollTop = 0;
     });
+  } else if (compMorph && typeof i === 'string') {
+    shown.classList.add('enter');
+    morphComponentStage(compMorph, $('.cl-stage', proj), shown);
   } else {
     $('.pp-hero', proj)?.classList.add('ready');
     shown.classList.add('enter');
@@ -839,6 +882,8 @@ function navigate(id) {
     if (pageIndex !== 'bookshelf') showPage('bookshelf');
     return;
   }
+  // projects opens the home page right at the very top, no scrolling
+  if (id === 'projects') { homeScroll = 0; if (pageIndex !== null) showPage(null); setActive(id); $('#fullpage').scrollTo({ top: 0, behavior: 'instant' }); return; }
   if (pageIndex !== null) showPage(null); // from a project page, back to home first
   setActive(id);
   if (id === 'about') { $('#fullpage').scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -1195,6 +1240,7 @@ function initSearch(dialog) {
           title: b.title,
           text: `${b.author} · ${b.year}`,
           icon: 'menu_book',
+          cover: b.coverArt,
           go: () => showPage(bookPageId(b)),
         })),
       ] },
@@ -1206,6 +1252,7 @@ function initSearch(dialog) {
       const rows = matches.map((item) => {
         const index = hits.push(item) - 1;
         const mark = item.project ? projThumb(item.project)
+          : item.cover ? `<span class="logo search-cover" aria-hidden="true"><img src="${esc(item.cover)}" alt="" loading="lazy" /></span>`
           : `<span class="logo${item.thumbnail ? ' search-thumbnail' : ''}" aria-hidden="true">${item.mark ?? icon(item.icon)}</span>`;
         return `<li><button type="button" class="row link" data-hit="${index}">
           ${mark}
@@ -1223,6 +1270,12 @@ function initSearch(dialog) {
   function activate(index) {
     const hit = hits[index];
     if (!hit || !pops.search.isOpen()) return;
+    // the result's picture flies into the page, the same way a click on the shelf or grid opens it
+    const row = out.querySelector(`[data-hit="${index}"]`);
+    const img = row?.querySelector('.search-cover img'), thumb = row?.querySelector('.search-thumbnail');
+    if (img) { const b = img.getBoundingClientRect(); pendingBookMorph = { left: b.left, top: b.top, width: b.width, height: b.height, src: img.currentSrc || img.src }; }
+    else if (thumb) { pendingCompMorph = (compPiece(thumb) || thumb).getBoundingClientRect(); compCameFrom = pageIndex === null ? 'home' : 'components'; }
+    else if (hit.project) { const t = row?.querySelector('.thumb'); if (t) pendingMorph = { rect: t.getBoundingClientRect(), project: hit.project }; }
     pops.search.close();
     hit.go();
   }
@@ -1268,7 +1321,16 @@ function wire() {
   mountThemeToggle();
   document.addEventListener('click', (e) => {
     const comp = e.target.closest('[data-component]');
-    if (comp) { e.preventDefault(); closePops(); showPage(comp.dataset.component); return; }
+    if (comp) {
+      e.preventDefault(); closePops();
+      const id = comp.dataset.component;
+      // the back arrow returns to wherever you opened the component from, home included (at the same scroll spot)
+      if (id === 'components' && comp.matches('.cx-back') && compCameFrom === 'home') { showPage(null); return; }
+      if (id !== 'components') compCameFrom = pageIndex === null ? 'home' : 'components';
+      pendingCompMorph = compPiece(comp.querySelector('.cc-stage') || comp)?.getBoundingClientRect();
+      showPage(id);
+      return;
+    }
     const shelfBack = e.target.closest('[data-bookshelf-back]');
     if (shelfBack) { e.preventDefault(); closePops(); showPage('bookshelf'); return; }
     const bookLink = e.target.closest('[data-book]');

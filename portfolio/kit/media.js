@@ -336,6 +336,7 @@ function mountPaperCrumple(host, o) {
   const cvs = root.firstElementChild, ctx = cvs.getContext('2d'), hint = root.lastElementChild;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = 320, H = 280, PW = 180, PH = 232, G = 12;
+  let letterImg = null;
   let k = 0, kv = 0, held = false, ox = 0, oy = 0, vx = 0, vy = 0, raf = 0, last = 0, px = 0, py = 0, sheet = null, seed = [], folds = [], creased = false;
   const dpr = Math.min(2, devicePixelRatio || 1);
   cvs.width = W * dpr; cvs.height = H * dpr; cvs.style.width = `${W}px`; cvs.style.height = `${H}px`;
@@ -346,6 +347,15 @@ function mountPaperCrumple(host, o) {
     c.width = PW * 2; c.height = PH * 2;
     const g = c.getContext('2d');
     g.scale(2, 2);
+    // a photo of a real letter, when one is given, is used as the sheet instead of the drawn one
+    if (o.image) {
+      if (letterImg?.dataset.src !== o.image) {
+        letterImg = new Image(); letterImg.crossOrigin = 'anonymous'; letterImg.dataset.src = o.image;
+        letterImg.onload = () => { sheet = paper(); draw(); };
+        letterImg.src = o.image;
+      }
+      if (letterImg.complete && letterImg.naturalWidth) { g.drawImage(letterImg, 0, 0, PW, PH); return c; }
+    }
     g.fillStyle = o.paper; g.fillRect(0, 0, PW, PH);
     g.strokeStyle = 'rgba(70,90,140,.13)'; g.lineWidth = 0.6;
     for (let y = 30; y < PH - 10; y += 13) { g.beginPath(); g.moveTo(10, y); g.lineTo(PW - 10, y); g.stroke(); }
@@ -475,6 +485,18 @@ export const paperCrumple = {
   defaults: { text: 'Dear June, the lake was glass this morning and the herons were back. I kept thinking of the summer we tried to row to the island and the oars kept slipping. Write soon, and tell me about the garden. Yours, always, M.', paper: '#f7f2e7', ink: '#2c3554', speed: 0.6, memory: 0.35, hint: 'Hold to crumple' },
   controls: [['speed', 'Crumple Speed', 'range', 0.2, 1.5, 0.05, '×'], ['memory', 'Crease Memory', 'range', 0, 1, 0.05], ['paper', 'Paper', 'color'], ['ink', 'Ink', 'color'], ['text', 'Letter', 'text', 400], ['hint', 'Hint', 'text', 30]],
   props: { memory: 'How visible the creases stay after it smooths out.', speed: 'How quickly holding crumples it.', text: 'The handwritten letter.' },
+};
+
+// the same crumple, with a photographed old handwritten letter as the sheet
+export const letterCrumple = {
+  ...paperCrumple,
+  id: 'letter-crumple', name: 'Letter Crumple', added: '2026-12-13',
+  desc: 'An old handwritten letter, cut out of its photo, that crumples into a paper ball while you hold it and smooths back out keeping its creases.',
+  about: 'an old, yellowed sheet of handwritten paper from a vintage photograph, covered edge to edge in dense slanted cursive, already a little crinkled down its right side, cut out with no background. Press and hold and it crumples: the sheet is a mesh of small facets that fold in and out of place and draw together into a ball, each facet shaded by how it faces the light, with a shadow tightening underneath. While holding you can drag the ball around. Letting go, it slowly opens back up and drifts home, keeping a few creases.',
+  absolute: ['image'],
+  defaults: { ...paperCrumple.defaults, image: 'portfolio/media/old-letter.webp', hint: '' },
+  controls: [['speed', 'Crumple Speed', 'range', 0.2, 1.5, 0.05, '×'], ['memory', 'Crease Memory', 'range', 0, 1, 0.05], ['image', 'Letter Image URL', 'text', 300], ['hint', 'Hint', 'text', 30]],
+  props: { ...paperCrumple.props, image: 'The picture of the letter used as the sheet.' },
 };
 
 // ---- Shredder -------------------------------------------------------------------------------
@@ -1052,4 +1074,1478 @@ export const liquidGlassBill = {
   words: [[/calm|still|solid|stiff/, { flex: 0.3, liquid: 0.3, tilt: 0.5 }], [/jelly|wobbl|bouncy|liquid|melt/, { flex: 2, liquid: 1.8 }], [/prism|rainbow|chroma/, { prism: 1.1 }], [/no shadow/, { shadow: false }], [/big(ger)?/, { size: 460 }], [/small(er)?/, { size: 240 }]],
 };
 
-export const MEDIA = [refineFrame, flipCard, tearTicket, paperCrumple, shredder, gradientAscii, folderFloat, liquidGlassBill];
+// ---- Media Cube -----------------------------------------------------------------------------
+function mountMediaCube(host, o) {
+  const root = document.createElement('div');
+  root.className = 'mcube';
+  root.tabIndex = 0;
+  root.innerHTML = '<div class="mcube-view"><div class="mcube-spin"></div></div>';
+  host.append(root);
+  const view = root.firstElementChild, spin = view.firstElementChild;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // faces: [key, normal, right (u), down (v), css transform of a cubie face]
+  const FACES = [
+    ['front', [0, 0, 1], [1, 0, 0], [0, 1, 0], ''],
+    ['right', [1, 0, 0], [0, 0, -1], [0, 1, 0], 'rotateY(90deg)'],
+    ['back', [0, 0, -1], [-1, 0, 0], [0, 1, 0], 'rotateY(180deg)'],
+    ['left', [-1, 0, 0], [0, 0, 1], [0, 1, 0], 'rotateY(-90deg)'],
+    ['top', [0, -1, 0], [1, 0, 0], [0, 0, 1], 'rotateX(90deg)'],
+    ['bottom', [0, 1, 0], [1, 0, 0], [0, 0, -1], 'rotateX(-90deg)'],
+  ];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const mul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+  const app = (A, p) => A.map((r) => r[0] * p[0] + r[1] * p[1] + r[2] * p[2]);
+  // rotation about an axis, in CSS's own sense (y points down)
+  function rot(axis, deg) {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    if (axis === 0) return [[1, 0, 0], [0, c, -s], [0, s, c]];
+    if (axis === 1) return [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+    return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+  }
+  const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  let cubies = [], sources = {}, raf = 0, last = 0, angle = 0, turn = null, drag = null, queue = [], history = [], S = 80;
+
+  const isVideo = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url || '') || /#video$/.test(url || '');
+  function source(key) {
+    const url = o.media ? o[key] : '';
+    const old = sources[key];
+    if (old && old.url === url) return old;
+    if (old?.video) { old.video.pause(); old.video.removeAttribute('src'); old.video.load(); }
+    const src = { url, video: null };
+    if (url && isVideo(url)) {
+      const v = document.createElement('video');
+      v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+      v.src = url;
+      v.play().catch(() => {});
+      src.video = v;
+    }
+    return (sources[key] = src);
+  }
+  function build() {
+    S = o.size / 3;
+    root.style.setProperty('--mc-s', `${S}px`);
+    root.style.setProperty('--mc-gap', `${o.gap}px`);
+    root.style.setProperty('--mc-r', `${o.radius}%`);
+    root.style.setProperty('--mc-edge', o.edge);
+    root.style.setProperty('--mc-tilt', `${o.tilt}deg`);
+    view.style.width = view.style.height = `${o.size}px`;
+    FACES.forEach(([key]) => source(key));
+    spin.replaceChildren();
+    cubies = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+      if (!x && !y && !z) continue;
+      const el = document.createElement('div');
+      el.className = 'mcube-cubie';
+      const p = [x, y, z], stickers = [];
+      FACES.forEach(([key, n, u, v, tf], fi) => {
+        const f = document.createElement('div');
+        f.className = 'mcube-face';
+        f.dataset.n = String(fi);
+        f.style.transform = `${tf} translateZ(${S / 2}px)`;
+        if (dot(p, n) === 1) {
+          // each sticker keeps its own slice of its face's picture wherever the turns take it
+          const col = dot(p, u) + 1, row = dot(p, v) + 1, st = document.createElement('i');
+          st.className = 'mcube-sticker';
+          st.dataset.key = key;
+          const src = sources[key];
+          if (src.video) {
+            const c = document.createElement('canvas');
+            c.width = c.height = 96;
+            st.append(c);
+            stickers.push({ key, col, row, ctx: c.getContext('2d') });
+          } else if (src.url) {
+            st.style.backgroundImage = `url("${src.url}")`;
+            st.style.backgroundPosition = `${col * 50}% ${row * 50}%`;
+          }
+          f.append(st);
+        } else f.classList.add('inner');
+        el.append(f);
+      });
+      spin.append(el);
+      cubies.push({ el, p, R: I, stickers });
+    }
+    cubies.forEach((c) => place(c));
+  }
+  function matrix(R, p) {
+    const t = p.map((v) => v * S);
+    return `matrix3d(${R[0][0]},${R[1][0]},${R[2][0]},0,${R[0][1]},${R[1][1]},${R[2][1]},0,${R[0][2]},${R[1][2]},${R[2][2]},0,${t[0]},${t[1]},${t[2]},1)`;
+  }
+  function place(c, Q) {
+    c.el.style.transform = Q ? matrix(mul(Q, c.R), app(Q, c.p)) : matrix(c.R, c.p);
+  }
+  // draw each video sticker's slice: the video is cropped to a square, then cut into a 3×3 grid
+  function paintVideos() {
+    cubies.forEach((c) => c.stickers.forEach((s) => {
+      const v = sources[s.key]?.video;
+      if (!v || v.readyState < 2) return;
+      const side = Math.min(v.videoWidth, v.videoHeight), cell = side / 3;
+      const ox = (v.videoWidth - side) / 2, oy = (v.videoHeight - side) / 2;
+      s.ctx.drawImage(v, ox + s.col * cell, oy + s.row * cell, cell, cell, 0, 0, 96, 96);
+    }));
+  }
+  // turning a layer: settle eases from where the hand left it to the nearest quarter turn
+  function startTurn(move) {
+    const members = cubies.filter((c) => c.p[move.axis] === move.layer);
+    turn = { ...move, members, from: move.from ?? 0, to: move.to ?? 90 * move.dir, t: 0, dur: o.turnTime };
+  }
+  const ease = (t) => { const c = o.snap * 1.6; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  function commit(members, axis, deg) {
+    const Qr = rot(axis, deg).map((r) => r.map(Math.round));
+    members.forEach((c) => { c.R = mul(Qr, c.R).map((r) => r.map(Math.round)); c.p = app(Qr, c.p).map(Math.round); place(c); });
+  }
+  function step(dt) {
+    if (!turn && !drag && queue.length) startTurn(queue.shift());
+    if (!turn) return;
+    turn.t = Math.min(1, turn.t + dt / turn.dur);
+    const deg = turn.from + (turn.to - turn.from) * (turn.t < 1 ? ease(turn.t) : 1);
+    if (turn.t < 1) { const Q = rot(turn.axis, deg); turn.members.forEach((c) => place(c, Q)); return; }
+    commit(turn.members, turn.axis, turn.to);
+    if (turn.to && !turn.undo) history.push({ axis: turn.axis, layer: turn.layer, dir: Math.sign(turn.to) * (Math.abs(turn.to) % 360 === 180 ? 2 : 1) });
+    turn = null;
+  }
+  // the view: rotateX(-tilt) then rotateY(angle), so a world vector reaches the screen as Rx·Ry·v
+  const viewOf = () => mul(rot(0, -o.tilt), rot(1, angle));
+  function down(e) {
+    const face = e.target.closest('.mcube-face');
+    if (!face || turn) { grabSpin(e); return; }
+    const c = cubies.find((x) => x.el === face.parentElement);
+    const n = app(c.R, FACES[+face.dataset.n][1]), pt = c.p.map((v, i) => v + n[i] * 0.5);
+    drag = { c, n, pt, x: e.clientX, y: e.clientY, axis: -1, deg: 0, V: viewOf() };
+    root.setPointerCapture(e.pointerId);
+  }
+  function grabSpin(e) { drag = { spinOnly: true, x: e.clientX, a: angle }; root.setPointerCapture(e.pointerId); }
+  function move(e) {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (drag.spinOnly) { angle = drag.a + dx * 0.5; return; }
+    if (drag.axis < 0) {
+      if (Math.hypot(dx, dy) < 6) return;
+      // of the two layers through this sticker, take the one whose motion best follows the hand
+      let best = null;
+      [0, 1, 2].forEach((axis) => {
+        if (Math.abs(drag.n[axis]) > 0.5) return;
+        const moved = app(rot(axis, 10), drag.pt), m = app(drag.V, moved.map((v, i) => v - drag.pt[i]));
+        const len = Math.hypot(m[0], m[1]) || 1, score = (m[0] * dx + m[1] * dy) / len / Math.hypot(dx, dy);
+        if (!best || Math.abs(score) > Math.abs(best.score)) best = { axis, score, len, dir: [m[0] / len, m[1] / len] };
+      });
+      drag.axis = best.axis; drag.dirv = best.dir; drag.len = best.len; drag.layer = drag.c.p[best.axis];
+      drag.members = cubies.filter((c) => c.p[drag.axis] === drag.layer);
+    }
+    // degrees per pixel along the screen direction the layer turns
+    drag.deg = (dx * drag.dirv[0] + dy * drag.dirv[1]) * 10 / (drag.len * S);
+    const Q = rot(drag.axis, drag.deg);
+    drag.members.forEach((c) => place(c, Q));
+  }
+  function up() {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.spinOnly || d.axis < 0) return;
+    const to = Math.round(d.deg / 90) * 90;
+    turn = { axis: d.axis, layer: d.layer, members: d.members, from: d.deg, to, t: 0, dur: o.turnTime * 0.8 };
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 1 / 60);
+    last = now;
+    // it keeps turning on its own, except while you hold it
+    if (!drag && !reduce) angle += dt * o.spin * 36;
+    spin.style.transform = `rotateX(${-o.tilt}deg) rotateY(${angle.toFixed(2)}deg)`;
+    step(dt);
+    paintVideos();
+    raf = requestAnimationFrame(frame);
+  }
+  build();
+  if (o.still) {
+    angle = 35;
+    spin.style.transform = `rotateX(${-o.tilt}deg) rotateY(${angle}deg)`;
+    const Q = rot(1, 28);
+    cubies.filter((c) => c.p[1] === -1).forEach((c) => place(c, Q));
+    root.tabIndex = -1;
+    const once = () => { paintVideos(); };
+    Object.values(sources).forEach((s) => s.video?.addEventListener('loadeddata', once, { once: true }));
+  } else {
+    root.addEventListener('pointerdown', down); root.addEventListener('pointermove', move);
+    root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
+    root.setAttribute('aria-label', 'A puzzle cube of pictures. Drag a sticker to twist its layer, or drag around it to turn the cube. Drop a video or picture on a side, or double-click it, to put your own on it.');
+    // your own videos and pictures: drop a file on a side, or double-click a side to pick one
+    const useFile = (file, key) => {
+      if (!file || !/^(video|image)\//.test(file.type)) return;
+      const url = URL.createObjectURL(file) + (file.type.startsWith('video') ? '#video' : '');
+      o = { ...o, media: true, [key]: url }; turn = null; queue = []; history = []; build();
+    };
+    const keyAt = (e) => e.target.closest?.('.mcube-sticker')?.dataset.key || 'front';
+    root.addEventListener('dragover', (e) => { e.preventDefault(); root.classList.add('is-drop'); });
+    root.addEventListener('dragleave', () => root.classList.remove('is-drop'));
+    root.addEventListener('drop', (e) => { e.preventDefault(); root.classList.remove('is-drop'); useFile(e.dataTransfer.files[0], keyAt(e)); });
+    root.addEventListener('dblclick', (e) => {
+      const key = keyAt(e), pick = Object.assign(document.createElement('input'), { type: 'file', accept: 'video/*,image/*' });
+      pick.onchange = () => useFile(pick.files[0], key); pick.click();
+    });
+    if (reduce) angle = 35;
+    last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  return {
+    set(p) {
+      const re = ['size', 'media', 'front', 'right', 'back', 'left', 'top', 'bottom'].some((k) => k in p && p[k] !== o[k]);
+      o = { ...o, ...p };
+      if (re) { turn = null; queue = []; history = []; build(); }
+      else { root.style.setProperty('--mc-gap', `${o.gap}px`); root.style.setProperty('--mc-r', `${o.radius}%`); root.style.setProperty('--mc-edge', o.edge); }
+    },
+    // replay untwists everything you did, move by move
+    replay() { queue = history.reverse().flatMap((m) => Array.from({ length: Math.abs(m.dir) }, () => ({ axis: m.axis, layer: m.layer, dir: -Math.sign(m.dir), undo: true }))); history = []; },
+    destroy() { cancelAnimationFrame(raf); Object.values(sources).forEach((s) => s.video?.pause()); root.remove(); },
+  };
+}
+
+const CUBE_FACES = { front: 'portfolio/calliper-hover.mp4', right: 'https://picsum.photos/id/1015/600/600', back: 'https://picsum.photos/id/1025/600/600', left: 'https://picsum.photos/id/1043/600/600', top: 'https://picsum.photos/id/1069/600/600', bottom: 'https://picsum.photos/id/1084/600/600' };
+export const mediaCube = {
+  id: 'media-cube', name: 'Media Cube', category: 'Media', added: '2026-12-13', ratio: '1 / 1',
+  desc: 'A puzzle cube with a picture or video on each side. It turns slowly on its own; drag a sticker to twist its layer like a real cube.',
+  about: 'a 3×3 puzzle cube made of dark cubies with woven, rounded edges. Each of its six sides shows one picture or video, cut across its nine stickers. At rest the whole cube turns slowly in a circle, tipped toward you. Drag a sticker and its row or column twists with your hand, like a real cube; let go and it snaps to the nearest quarter turn, so the pictures get scrambled across the sides. Drag outside the cube to turn it. It stops spinning while you hold it and carries on when you let go. Replay untwists it back to solved.',
+  feel: (s) => `${s.size}px across, tipped ${s.tilt}° and turning at ${s.spin}× speed. Each twist takes ${s.turnTime}s with snap ${s.snap}. ${s.media ? 'Each side shows its picture or video (a URL ending in .mp4, .webm or .mov plays as a muted looping video).' : 'Plain charcoal stickers, no media.'} Drag a sticker to twist its layer; it snaps to the nearest quarter turn.`,
+  css: `.mcube { display: grid; place-items: center; perspective: 1100px; outline: none; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.mcube:active { cursor: grabbing; }
+.mcube-view { position: relative; transform-style: preserve-3d; }
+.mcube-spin { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
+.mcube-cubie { position: absolute; left: calc(var(--mc-s) / -2); top: calc(var(--mc-s) / -2); width: var(--mc-s); height: var(--mc-s); transform-style: preserve-3d; }
+.mcube-face { position: absolute; inset: calc(var(--mc-gap) / 2); border-radius: var(--mc-r); box-sizing: border-box; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--mc-edge) 55%, #000) 0 1px, var(--mc-edge) 1px 2.4px);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .55), inset 0 0 6px rgb(0 0 0 / .6); }
+.mcube-face.inner { background: #0c0c0c; }
+.mcube-sticker { position: absolute; inset: 9%; border-radius: calc(var(--mc-r) * .8); overflow: hidden; background: #2b2b2b center / 300% 300% no-repeat;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .7), inset 0 0 0 1px rgb(255 255 255 / .06), inset 0 -6px 14px rgb(0 0 0 / .35); }
+.mcube-sticker::after { content: ""; position: absolute; inset: 0; background: linear-gradient(150deg, rgb(255 255 255 / .14), transparent 45%); pointer-events: none; }
+.mcube-sticker canvas { width: 100%; height: 100%; display: block; }
+.is-drop .mcube-view { outline: 2px dashed rgb(255 255 255 / .5); outline-offset: 10px; border-radius: 12px; }`,
+  mount: mountMediaCube,
+  absolute: ['front', 'right', 'back', 'left', 'top', 'bottom'],
+  defaults: { size: 150, tilt: 24, spin: 0.6, turnTime: 0.32, snap: 0.3, gap: 2, radius: 14, edge: '#3a2c22', media: true, ...CUBE_FACES },
+  controls: [
+    ['size', 'Size', 'range', 90, 300, 2, 'px'], ['tilt', 'Tilt', 'range', 0, 45, 1, '°'], ['spin', 'Spin', 'range', 0, 3, 0.05, '×'],
+    ['turnTime', 'Twist Time', 'range', 0.15, 1.2, 0.01, 's'], ['snap', 'Snap', 'range', 0, 1, 0.05], ['gap', 'Gap', 'range', 0, 8, 0.5, 'px'], ['radius', 'Rounding', 'range', 0, 30, 1, '%'],
+    ['media', 'Show Media', 'toggle'], ['edge', 'Edge Colour', 'color'],
+    ['front', 'Front', 'text', 300], ['right', 'Right', 'text', 300], ['back', 'Back', 'text', 300], ['left', 'Left', 'text', 300], ['top', 'Top', 'text', 300], ['bottom', 'Bottom', 'text', 300],
+  ],
+  props: { size: 'The cube\'s width in px.', tilt: 'How far it tips toward you.', spin: 'How fast it turns on its own; 0 stops it.', turnTime: 'How long one layer twist takes.', snap: 'How much a twist overshoots before it settles.', media: 'Show the pictures and videos; off gives plain charcoal stickers.', edge: 'Colour of the woven cubie edges.', front: 'Picture or video URL for the front (.mp4, .webm or .mov plays as video).', right: 'Picture or video URL for the right side.', back: 'Picture or video URL for the back.', left: 'Picture or video URL for the left side.', top: 'Picture or video URL for the top.', bottom: 'Picture or video URL for the bottom.' },
+};
+
+// ---- Quilt Cursor ---------------------------------------------------------------------------
+function mountQuiltCursor(host, o) {
+  const root = document.createElement('div');
+  root.className = 'qcur';
+  root.innerHTML = '<div class="qcur-pin" aria-hidden="true"><img alt="" draggable="false"></div>';
+  host.append(root);
+  const pin = root.querySelector('.qcur-pin'), img = pin.firstElementChild;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // the tip of the arrow, as a share of the picture's size
+  const TIP = [0.016, 0.015];
+  let hand = false; // over something clickable or pressed, a cursor with a hoverImage swaps to it
+  let x = 0, y = 0, tx = 0, ty = 0, vx = 0, lean = 0, press = 0, pressT = 0, grow = 0, growT = 0, shown = false, raf = 0, last = 0;
+  const scope = () => (o.page ? window : root);
+  function style() {
+    const useHand = hand && o.hoverImage;
+    const src = useHand ? o.hoverImage : o.image;
+    if (img.getAttribute('src') !== src) img.src = src;
+    const tip = (useHand ? o.hoverTip : o.tip) || TIP;
+    pin.style.width = `${o.size}px`;
+    pin.style.setProperty('--qc-tip-x', `${tip[0] * 100}%`); pin.style.setProperty('--qc-tip-y', `${tip[1] * 100}%`);
+    pin.style.filter = o.hue || o.saturation !== undefined ? `hue-rotate(${o.hue || 0}deg) saturate(${o.saturation ?? 1})` : '';
+    pin.classList.toggle('shadow', o.shadow); pin.classList.toggle('halo', !!o.halo);
+    pin.style.position = o.page ? 'fixed' : 'absolute';
+    // across the whole page it lives on the body, so no clipped or transformed box can hide it
+    (o.page && !o.still ? document.body : root).append(pin);
+    root.classList.toggle('page', o.page);
+    if (!o.still) document.documentElement.classList.toggle('qcur-page', !!o.page);
+  }
+  function where(e) {
+    if (o.page) return [e.clientX, e.clientY];
+    const r = root.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+  function move(e) {
+    [tx, ty] = where(e);
+    if (!shown) { x = tx; y = ty; shown = true; pin.classList.add('on'); }
+    growT = e.target.closest?.('a, button, [role="button"], input, label, select, textarea') ? 1 : 0;
+    swap();
+    run();
+  }
+  // inside its own area it rests in the middle when the pointer is away
+  function home() { const r = root.getBoundingClientRect(); tx = r.width / 2; ty = r.height / 2; growT = 0; }
+  const out = () => { if (o.page) { shown = false; pin.classList.remove('on'); return; } home(); run(); };
+  const swap = () => { const h = !!(growT || pressT); if (h !== hand) { hand = h; if (o.hoverImage) style(); } };
+  const down = () => { pressT = 1; swap(); run(); }, up = () => { pressT = 0; swap(); run(); };
+  function paint() {
+    const s = (1 + grow * o.hoverGrow) * (1 - press * o.squish);
+    pin.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${lean.toFixed(2)}deg) scale(${s.toFixed(3)})`;
+  }
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 1 / 60);
+    last = now;
+    // the arrow trails the pointer a little and leans into its movement
+    const k = reduce ? 1 : 1 - Math.exp(-dt * (60 - o.lag * 52));
+    const nx = x + (tx - x) * k;
+    vx += ((nx - x) / dt - vx) * Math.min(1, dt * 12);
+    x = nx; y += (ty - y) * k;
+    const want = reduce ? 0 : Math.max(-1, Math.min(1, vx / 1400)) * o.lean;
+    lean += (want - lean) * Math.min(1, dt * 10);
+    press += (pressT - press) * Math.min(1, dt * 22);
+    grow += (growT - grow) * Math.min(1, dt * 12);
+    paint();
+    const busy = Math.abs(tx - x) + Math.abs(ty - y) > 0.2 || Math.abs(lean - want) > 0.05 || Math.abs(press - pressT) > 0.01 || Math.abs(grow - growT) > 0.01;
+    raf = busy ? requestAnimationFrame(tick) : 0;
+  }
+  function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  let bound = null;
+  function bind() {
+    if (bound) { bound.removeEventListener('pointermove', move); bound.removeEventListener('pointerdown', down); bound.removeEventListener('pointerup', up); (bound === window ? document.documentElement : bound).removeEventListener('pointerleave', out); }
+    bound = scope();
+    bound.addEventListener('pointermove', move); bound.addEventListener('pointerdown', down); bound.addEventListener('pointerup', up);
+    (bound === window ? document.documentElement : bound).addEventListener('pointerleave', out);
+  }
+  style();
+  home(); x = tx; y = ty;
+  if (!o.page) { shown = true; pin.classList.add('on'); }
+  paint();
+  if (!o.still) { bind(); requestAnimationFrame(() => { if (!shown || o.page) return; home(); x = tx; y = ty; paint(); }); }
+  return {
+    set(p) { const rebind = 'page' in p && p.page !== o.page; o = { ...o, ...p }; style(); if (rebind && !o.still) bind(); paint(); },
+    replay() { pressT = 1; run(); setTimeout(() => { pressT = 0; run(); }, 160); },
+    destroy() { cancelAnimationFrame(raf); if (bound) { bound.removeEventListener('pointermove', move); bound.removeEventListener('pointerdown', down); bound.removeEventListener('pointerup', up); } if (o.page && !o.still) document.documentElement.classList.remove('qcur-page'); pin.remove(); root.remove(); },
+  };
+}
+
+export const quiltCursor = {
+  id: 'quilt-cursor', name: 'Quilt Cursor', category: 'Effects', added: '2026-12-13', ratio: '4 / 3', fills: true,
+  desc: 'A custom cursor cut from a patchwork quilt. It trails the pointer, leans into your movement, grows over links and buttons and squishes when you click.',
+  about: 'a pointer arrow made of hand-dyed patchwork fabric (stripes, chevrons, dots and spirals in reds, blues, greens and oranges), cut out with no background, that replaces the system cursor. It follows the pointer with a slight trail, tips over in the direction you move, swells a little over anything clickable, and squishes down when you press. It can cover just its own area or the whole page.',
+  feel: (s) => `${s.size}px wide, trailing at ${s.lag} and leaning up to ${s.lean}°. Over links and buttons it grows by ${Math.round(s.hoverGrow * 100)}%; a press squishes it by ${Math.round(s.squish * 100)}%. ${s.page ? 'It replaces the cursor across the whole page.' : 'It replaces the cursor inside its own area.'} The hotspot is the arrow's tip, and the system cursor is hidden where it's active.`,
+  css: `.qcur { position: absolute; inset: 0; overflow: hidden; cursor: none; user-select: none; }
+.qcur.page { overflow: visible; }
+.qcur *, html.qcur-page, html.qcur-page * { cursor: none !important; }
+.qcur-pin { position: absolute; left: 0; top: 0; z-index: 2147483647; pointer-events: none; opacity: 0; transition: opacity .15s;
+  translate: calc(-1 * var(--qc-tip-x)) calc(-1 * var(--qc-tip-y)); transform-origin: var(--qc-tip-x) var(--qc-tip-y); will-change: transform; }
+.qcur-pin.on { opacity: 1; }
+.qcur-pin img { display: block; width: 100%; height: auto; }
+.qcur-pin.shadow img { filter: drop-shadow(0 3px 2px rgb(0 0 0 / .28)) drop-shadow(0 8px 14px rgb(0 0 0 / .18)); }`,
+  mount: mountQuiltCursor,
+  absolute: ['image'],
+  defaults: { image: 'portfolio/media/quilt-cursor.webp', size: 26, lag: 0.35, lean: 12, hoverGrow: 0.18, squish: 0.14, shadow: true, page: false },
+  controls: [
+    ['size', 'Size', 'range', 14, 120, 1, 'px'], ['lag', 'Trail', 'range', 0, 1, 0.05], ['lean', 'Lean', 'range', 0, 30, 1, '°'],
+    ['hoverGrow', 'Hover Grow', 'range', 0, 0.6, 0.02], ['squish', 'Click Squish', 'range', 0, 0.4, 0.02],
+    ['shadow', 'Shadow', 'toggle'], ['page', 'Whole Page', 'toggle'], ['image', 'Image URL', 'text', 300],
+  ],
+  props: { image: 'The cursor picture: a cut-out with a transparent background, tip at the top left.', size: 'The cursor\'s width in px.', lag: 'How far it trails the pointer; 0 sticks to it.', lean: 'How far it tips toward the direction you move.', hoverGrow: 'How much it grows over links and buttons.', squish: 'How much it shrinks while pressed.', page: 'Replace the cursor across the whole page instead of only inside its area.' },
+};
+
+// the same cursor, cut from a brush-and-ink arrow on paper
+export const inkCursor = {
+  ...quiltCursor,
+  id: 'ink-cursor', name: 'Ink Cursor', added: '2026-12-13',
+  desc: 'A custom cursor painted in dry-brush black ink, with a few orange marks. It trails the pointer, leans into your movement, grows over links and buttons and squishes when you click.',
+  about: 'a pointer arrow painted with a dry brush in rough black ink, streaky and speckled at the edges, with a few small orange brush marks beside it, cut out with no background, that replaces the system cursor. It follows the pointer with a slight trail, tips over in the direction you move, swells a little over anything clickable, and squishes down when you press. An optional soft light halo keeps it visible on dark backgrounds. It can cover just its own area or the whole page.',
+  css: quiltCursor.css + '\n.qcur-pin.halo img { filter: drop-shadow(0 0 1px rgb(255 255 255 / .75)) drop-shadow(0 0 5px rgb(255 255 255 / .3)); }',
+  defaults: { ...quiltCursor.defaults, image: 'portfolio/media/ink-cursor.webp', size: 30, shadow: false, halo: false },
+  controls: [...quiltCursor.controls.slice(0, -2), ['halo', 'Light Halo', 'toggle'], ...quiltCursor.controls.slice(-2)],
+  props: { ...quiltCursor.props, halo: 'A soft light glow around the ink so it shows on dark backgrounds.' },
+};
+
+// a glowing neon arrow that turns into a pointing hand over anything clickable and while you press
+export const neonCursor = {
+  ...quiltCursor,
+  id: 'neon-cursor', name: 'Neon Cursor', added: '2026-12-13',
+  desc: 'A glowing violet cursor that turns into a pointing hand over links and buttons and while you click. Pick any colour with the hue slider.',
+  about: 'a soft, glowing neon pointer: a violet-to-blue arrow with a rounded tail and a thin lime rim, cut out with no background. Over links, buttons and other clickable things, and while you press, it swaps to a matching neon pointing hand. It follows the pointer with a slight trail, leans into your movement, grows a little over clickable things and squishes when you press. Its colour can be shifted around the colour wheel.',
+  feel: (s) => `${s.size}px wide, trailing at ${s.lag} and leaning up to ${s.lean}°. It shows the arrow, and switches to the pointing hand over links and buttons and while pressed. Colour shifted ${s.hue}° around the wheel at ${s.saturation}× saturation. ${s.page ? 'It replaces the cursor across the whole page.' : 'It replaces the cursor inside its own area.'}`,
+  absolute: ['image', 'hoverImage'],
+  defaults: { ...quiltCursor.defaults, image: 'portfolio/media/neon-arrow.webp', hoverImage: 'portfolio/media/neon-hand.webp', tip: [0.018, 0.017], hoverTip: [0.037, 0.038], size: 30, hoverGrow: 0.08, shadow: false, hue: 0, saturation: 1 },
+  controls: [
+    ['hue', 'Colour', 'range', -180, 180, 1, '°'], ['saturation', 'Saturation', 'range', 0, 2, 0.05, '×'],
+    ...quiltCursor.controls.slice(0, -1), ['hoverImage', 'Hand Image URL', 'text', 300], ['image', 'Arrow Image URL', 'text', 300],
+  ],
+  props: { ...quiltCursor.props, image: 'The arrow picture, tip at the top left.', hoverImage: 'The pointing hand shown over clickable things and while pressed.', hue: 'Shifts the colour around the colour wheel; 0 keeps the violet.', saturation: 'How vivid the colour is; 0 is grey.' },
+};
+
+// ---- fringe text: bubbly letters with a soft glow and a colour fringe ----
+function mountFringeText(host, o) {
+  const root = document.createElement('div');
+  root.className = 'fur';
+  root.innerHTML = '<canvas></canvas>' + (o.still || o.tile ? '' : '<label class="fur-type"><input type="text" maxlength="14" spellcheck="false" aria-label="Type to try the fringe text" placeholder="Type here"></label>');
+  host.append(root);
+  const cv = root.querySelector('canvas'), g = cv.getContext('2d'), input = root.querySelector('input');
+  let W = 0, H = 0, dpr = 1, art = null;
+  if (input) input.value = o.text;
+  const hex = (c) => { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(c || '') || [0, 'ff', 'ff', 'ff']; return [1, 2, 3].map((i) => parseInt(m[i], 16)); };
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const tint = (src, col) => { const c = canvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; };
+  // letter styles; bubble is the fat rounded one from the reference
+  const FONTS = {
+    bubble: '600 {s}px "Varela Round", "Nunito", "Arial Rounded MT Bold", Arial, sans-serif',
+    chunky: '900 {s}px "Arial Black", sans-serif',
+    poster: '400 {s}px Impact, "Haettenschweiler", sans-serif',
+    serif: 'bold {s}px Georgia, "Times New Roman", serif',
+    script: 'bold {s}px "Segoe Script", "Brush Script MT", cursive',
+    hand: 'bold {s}px "Comic Sans MS", "Segoe Print", cursive',
+    mono: 'bold {s}px "Courier New", ui-monospace, monospace',
+  };
+  const fontAt = (z) => (FONTS[o.font] || FONTS.bubble).replace('{s}', z);
+  const puffFor = () => (o.font === 'bubble' || !FONTS[o.font] ? 0.095 : 0.05);
+  function build() {
+    const r = root.getBoundingClientRect();
+    dpr = Math.min(2, devicePixelRatio || 1);
+    W = Math.max(40, Math.round(r.width)); H = Math.max(40, Math.round(r.height));
+    cv.width = W * dpr; cv.height = H * dpr;
+    const chars = [...((input ? input.value : o.text) || ' ')], tight = 0.9;
+    // fat rounded letters that bunch up and overlap, as big as the box allows
+    const m = canvas(1, 1).getContext('2d');
+    const adv = (z) => { m.font = fontAt(z); return chars.map((c) => m.measureText(c).width * tight); };
+    let size = H * 0.5 * o.scale, w = adv(size).reduce((a, b) => a + b, 0) + size * 0.3 * o.puff;
+    if (w > W * 0.86) size *= (W * 0.86) / w;
+    const widths = adv(size);
+    w = widths.reduce((a, b) => a + b, 0);
+    const sc = size / 260, puff = size * puffFor() * o.puff;
+    // each letter is its own soft pillow, lit on its own, so the later letter sits in front
+    const [fr, fg, fb] = hex(o.color), [sr, sg, sb] = hex(o.shade);
+    const L = [-0.45, -0.62, 0.64], k = 16, blurR = Math.max(3, size * 0.07);
+    const mask = canvas(W, H), mg = mask.getContext('2d'), body = canvas(W, H), bg = body.getContext('2d');
+    const one = canvas(W, H), og = one.getContext('2d'), hc = canvas(W, H), hg = hc.getContext('2d');
+    let gx = W / 2 - w / 2;
+    chars.forEach((c, ci) => {
+      const lw = widths[ci];
+      og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, W, H);
+      og.font = fontAt(size); og.textAlign = 'center'; og.textBaseline = 'middle';
+      og.lineJoin = 'round'; og.lineWidth = puff * 2; og.fillStyle = og.strokeStyle = '#fff';
+      og.translate(gx + lw / 2, H * 0.5 + Math.sin(ci * 2.1 + 0.6) * size * 0.08);
+      og.rotate(Math.sin(ci * 1.7 + 1) * 0.1);
+      og.fillText(c, 0, 0); if (puff > 0) og.strokeText(c, 0, 0);
+      og.setTransform(1, 0, 0, 1, 0, 0);
+      gx += lw;
+      const od = og.getImageData(0, 0, W, H).data;
+      hg.clearRect(0, 0, W, H); hg.filter = `blur(${blurR}px)`; hg.drawImage(one, 0, 0); hg.filter = 'none';
+      const hd = hg.getImageData(0, 0, W, H).data;
+      const ht = (x, y) => { x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); return Math.sqrt(hd[(y * W + x) * 4 + 3] / 255); };
+      // a soft crease where this letter rests on the ones before it
+      bg.save(); bg.filter = `blur(${blurR * 0.6}px)`; bg.globalCompositeOperation = 'source-atop'; bg.globalAlpha = 0.5; bg.drawImage(tint(one, o.shade), 0, 0); bg.restore();
+      const lit = bg.getImageData(0, 0, W, H), p = lit.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, a = od[i * 4 + 3];
+        if (!a) continue;
+        const dx = (ht(x + 1, y) - ht(x - 1, y)) * k, dy = (ht(x, y + 1) - ht(x, y - 1)) * k;
+        const n = Math.hypot(dx, dy, 1), Nx = -dx / n, Ny = -dy / n, Nz = 1 / n;
+        const dif = Math.max(0, Nx * L[0] + Ny * L[1] + Nz * L[2]);
+        const v = Math.min(1.08, 0.12 + dif * 0.86 + (0.5 - 0.5 * Ny) * 0.06 + (Math.random() - 0.5) * 0.22 * o.grain);
+        const mix = Math.min(1, v), f = a / 255, keep = 1 - f;
+        p[i * 4] = p[i * 4] * keep + Math.min(255, sr + (fr - sr) * mix + (v > 1 ? 18 : 0)) * f;
+        p[i * 4 + 1] = p[i * 4 + 1] * keep + Math.min(255, sg + (fg - sg) * mix + (v > 1 ? 14 : 0)) * f;
+        p[i * 4 + 2] = p[i * 4 + 2] * keep + Math.min(255, sb + (fb - sb) * mix + (v > 1 ? 8 : 0)) * f;
+        p[i * 4 + 3] = Math.max(p[i * 4 + 3], a);
+      }
+      bg.putImageData(lit, 0, 0);
+      mg.drawImage(one, 0, 0);
+    });
+    // put it together: colour fringe behind, a soft glow, then the letters
+    art = canvas(W * dpr, H * dpr);
+    const ag = art.getContext('2d');
+    ag.scale(dpr, dpr);
+    if (o.fringe > 0) {
+      const off = 7 * sc * o.fringe;
+      ag.save(); ag.filter = `blur(${Math.max(1, 2.5 * sc)}px)`; ag.globalAlpha = 0.9;
+      ag.drawImage(tint(mask, o.fringeLeft), -off * 1.4, 0);
+      ag.drawImage(tint(mask, o.fringeMid), -off * 0.7, -off * 0.3);
+      ag.drawImage(tint(mask, o.fringeRight), off * 1.3, off * 0.2);
+      ag.restore();
+    }
+    ag.save(); ag.filter = `blur(${Math.max(1.5, 4 * sc)}px)`; ag.globalAlpha = 0.55; ag.drawImage(body, 0, 0); ag.restore();
+    ag.drawImage(body, 0, 0);
+  }
+  function draw() {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cv.width, cv.height);
+    if (!art) return;
+    if (o.shadow) {
+      g.save(); g.filter = `blur(${12 * dpr}px)`; g.globalAlpha = 0.3; g.drawImage(tint(art, '#1b3558'), 0, 16 * dpr); g.restore();
+    }
+    g.drawImage(art, 0, 0);
+  }
+  let pending = 0;
+  const rebuild = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { build(); draw(); }); };
+  input?.addEventListener('input', rebuild);
+  input?.addEventListener('pointerdown', (e) => e.stopPropagation());
+  const ro = new ResizeObserver(rebuild);
+  ro.observe(root);
+  build(); draw();
+  document.fonts?.ready.then(rebuild);
+  return {
+    set(p) { const textChanged = 'text' in p && p.text !== o.text; o = { ...o, ...p }; if (textChanged && input) input.value = o.text; rebuild(); },
+    replay() { rebuild(); },
+    destroy() { cancelAnimationFrame(pending); ro.disconnect(); root.remove(); },
+  };
+}
+
+export const fringeText = {
+  id: 'fringe-text', name: 'Fringe Text', category: 'Effects', added: '2026-12-13', ratio: '4 / 3', fills: true,
+  desc: 'Fat, bubbly letters that bunch together and bounce, with a soft glow, a film grain and a colour fringe round the edges you can recolour. Type your own word in the box at the bottom left.',
+  about: 'chunky, rounded lowercase bubble letters that overlap and bounce up and down, each one swollen like a soft pillow and shaded on its own so the later letter sits in front, with no background. The letters are a pale icy white-blue, lit from the top left and shaded cool blue-grey on the lower right, with a fine film grain and a soft glow. A thin colour fringe runs round the edges in three colours: one on the left, one just above it and one on the right, like an old photo. A small text box at the bottom left lets you type any word.',
+  feel: (s) => `"${s.text}" at ${Math.round(s.scale * 100)}% size, puffed ${s.puff}×. Letters ${s.color} shaded ${s.shade}, grain ${s.grain}×. Colour fringe ${s.fringe}× wide: ${s.fringeLeft} on the left, ${s.fringeMid} just inside it and ${s.fringeRight} on the right. ${s.shadow ? 'A soft shadow sits under it.' : 'No shadow.'} Type in the box at the bottom left to change the word.`,
+  css: `.fur { position: absolute; inset: 0; overflow: hidden; }
+.fur canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fur-type { position: absolute; left: 12px; bottom: 12px; z-index: 1; }
+.fur-type input { width: 132px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; outline: none; cursor: text;
+  background: transparent; color: transparent; font: 13px system-ui, sans-serif; transition: background .2s, color .2s; }
+.fur-type input::placeholder { color: transparent; }
+.fur-type input:focus { background: rgb(127 127 127 / .22); color: inherit; backdrop-filter: blur(6px); }
+.fur-type input:focus::placeholder { color: rgb(127 127 127 / .8); }`,
+  mount: mountFringeText,
+  defaults: { text: 'fringe', font: 'bubble', scale: 1, puff: 1, grain: 1, fringe: 1, fringeLeft: '#ff4a3a', fringeMid: '#ffd34a', fringeRight: '#4a6bff', color: '#f2f8fc', shade: '#a9bfcc', shadow: true },
+  controls: [
+    ['font', 'Font', 'select', [['bubble', 'Bubble'], ['chunky', 'Chunky'], ['poster', 'Poster'], ['serif', 'Serif'], ['script', 'Script'], ['hand', 'Handwritten'], ['mono', 'Mono']]],
+    ['scale', 'Size', 'range', 0.4, 1.4, 0.02, '×'], ['puff', 'Puff', 'range', 0, 2.5, 0.05, '×'], ['grain', 'Grain', 'range', 0, 3, 0.05, '×'], ['fringe', 'Fringe Width', 'range', 0, 3, 0.05, '×'],
+    ['shadow', 'Shadow', 'toggle'],
+    ['fringeLeft', 'Fringe Left', 'color'], ['fringeMid', 'Fringe Middle', 'color'], ['fringeRight', 'Fringe Right', 'color'],
+    ['color', 'Letter Colour', 'color'], ['shade', 'Shade Colour', 'color'],
+    ['text', 'Text', 'text', 14],
+  ],
+  props: { text: 'The word shown (up to 14 characters).', font: 'The letter style: bubble, chunky, poster, serif, script, hand or mono.', scale: 'How big the letters are.', puff: 'How swollen and rounded the letters are.', grain: 'How much film grain is on the letters.', fringe: 'How wide the colour fringe is; 0 turns it off.', fringeLeft: 'The fringe colour on the left edge.', fringeMid: 'The fringe colour just inside the left one.', fringeRight: 'The fringe colour on the right edge.', color: 'The letter colour.', shade: 'The colour of the shading on the lower right.', shadow: 'A soft shadow under the letters.' },
+};
+
+// ---- collage globe: a ball wrapped in torn strips of photos; hover a strip and it opens up ----
+function mountCollageGlobe(host, o) {
+  const root = document.createElement('div');
+  root.className = 'cglobe';
+  root.innerHTML = '<div class="cg-floor" aria-hidden="true"></div><div class="cg-ball"><div class="cg-bands"></div><div class="cg-shade" aria-hidden="true"></div></div><figure class="cg-peek" aria-hidden="true"><img alt=""></figure>';
+  host.append(root);
+  const ball = root.querySelector('.cg-ball'), bandsEl = root.querySelector('.cg-bands'), peek = root.querySelector('.cg-peek'), peekImg = peek.querySelector('img');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let bands = [], raf = 0, last = 0, shift = 0, open = -1;
+  const urls = () => Array.from({ length: o.strips }, (_, i) => o[`image${i + 1}`] || o[`image${(i % 6) + 1}`]);
+  // a torn paper edge: a wobbly line across the top of each strip
+  function torn(seed) {
+    const pts = [], n = 22;
+    let v = seed * 9.7;
+    for (let i = 0; i <= n; i++) { v = (v * 16807 + 11) % 2147483647; pts.push(`${(i / n) * 100}% ${(v / 2147483647) * o.tear * 9}%`); }
+    return `polygon(${pts.join(', ')}, 100% 100%, 0% 100%)`;
+  }
+  function build() {
+    ball.style.width = ball.style.height = `${o.size}px`;
+    root.style.setProperty('--cg-size', `${o.size}px`);
+    root.style.setProperty('--cg-shade', o.shading);
+    bandsEl.replaceChildren();
+    bands = urls().map((url, i) => {
+      const b = document.createElement('div');
+      b.className = 'cg-band';
+      b.style.backgroundImage = `url("${url}")`;
+      b.style.clipPath = i ? torn(i + 1) : 'none';
+      b.dataset.i = String(i);
+      bandsEl.append(b);
+      return b;
+    });
+    paint();
+  }
+  function paint() {
+    bands.forEach((b, i) => {
+      b.style.flexGrow = String(i === open ? o.expand : 1);
+      // strips drift sideways at slightly different speeds, like the ball is turning
+      b.style.backgroundPositionX = `${(shift * (1 + (i % 3) * 0.12)).toFixed(1)}px`;
+    });
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 1 / 60); last = now;
+    if (open < 0) shift -= dt * o.spin * 18;
+    paint();
+    raf = requestAnimationFrame(frame);
+  }
+  function show(i) {
+    if (i === open) return;
+    open = i;
+    root.classList.toggle('is-open', i >= 0);
+    bands.forEach((b, j) => b.classList.toggle('on', j === i));
+    if (i >= 0 && o.peek) {
+      peekImg.src = urls()[i];
+      const br = ball.getBoundingClientRect(), rr = root.getBoundingClientRect(), b = bands[i].getBoundingClientRect();
+      peek.style.top = `${Math.max(8, Math.min(rr.height - 8, b.top + b.height / 2 - rr.top))}px`;
+      peek.style.left = `${br.right - rr.left - o.size * 0.12}px`;
+      peek.classList.add('on');
+    } else peek.classList.remove('on');
+    paint();
+  }
+  if (!o.still) {
+    bandsEl.addEventListener('pointerover', (e) => { const b = e.target.closest('.cg-band'); if (b) show(+b.dataset.i); });
+    ball.addEventListener('pointerleave', () => show(-1));
+    if (!reduce) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+  build();
+  return {
+    set(p) { o = { ...o, ...p }; build(); if (open >= 0) { const i = open; open = -1; show(i); } },
+    replay() { let i = 0; const step = () => { show(i < bands.length ? i++ : -1); if (i <= bands.length) setTimeout(step, 420); }; step(); },
+    destroy() { cancelAnimationFrame(raf); root.remove(); },
+  };
+}
+
+const GLOBE_IMAGES = { image1: 'https://picsum.photos/id/1039/900/500', image2: 'https://picsum.photos/id/1018/900/500', image3: 'https://picsum.photos/id/1036/900/500', image4: 'https://picsum.photos/id/1043/900/500', image5: 'https://picsum.photos/id/1015/900/500', image6: 'https://picsum.photos/id/1041/900/500' };
+export const collageGlobe = {
+  id: 'collage-globe', name: 'Collage Globe', category: 'Media', added: '2026-12-13', ratio: '4 / 3', fills: true,
+  desc: 'A ball wrapped in torn strips of photos that slowly turns. Hover a strip and it opens up wide, with a larger look at that photo beside the globe.',
+  about: 'a round globe, with no background, made from horizontal strips of landscape photos stacked from top to bottom like torn magazine paper, each strip with a ragged torn top edge overlapping the one above. The strips drift sideways at slightly different speeds so the ball seems to turn, and soft shading makes it look round, with a shadow on the ground beneath it. Hovering a strip makes it grow taller while the others squeeze up, and a small framed preview of that photo pops out beside the globe.',
+  feel: (s) => `${s.size}px across with ${s.strips} photo strips, turning at ${s.spin}× speed. A hovered strip grows to ${s.expand}× its share${s.peek ? ' and a larger preview of its photo pops out beside the globe' : ''}. Torn edges ${s.tear}×, shading ${s.shading}.`,
+  css: `.cglobe { position: absolute; inset: 0; display: grid; place-items: center; }
+.cg-ball { position: relative; border-radius: 50%; overflow: hidden; isolation: isolate; transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+.cglobe.is-open .cg-ball { transform: scale(1.04); }
+.cg-bands { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.cg-band { flex: 1 1 0; min-height: 0; margin-top: -3%; background-size: calc(var(--cg-size) * 1.7) auto; background-position: 0 50%; background-repeat: repeat-x;
+  transition: flex-grow .5s cubic-bezier(.2,.8,.2,1), filter .3s; cursor: zoom-in; }
+.cg-band:first-child { margin-top: 0; }
+.cglobe.is-open .cg-band:not(.on) { filter: saturate(.7) brightness(.85); }
+.cg-shade { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / calc(var(--cg-shade) * .35)), transparent 42%),
+    radial-gradient(circle at 50% 50%, transparent 52%, rgb(0 0 0 / calc(var(--cg-shade) * .6)) 100%); }
+.cg-floor { position: absolute; left: 50%; top: 50%; width: calc(var(--cg-size) * .9); height: calc(var(--cg-size) * .14); translate: -58% calc(var(--cg-size) * .46);
+  border-radius: 50%; background: rgb(0 0 0 / .35); filter: blur(10px); pointer-events: none; }
+.cg-peek { position: absolute; margin: 0; width: calc(var(--cg-size) * .62); aspect-ratio: 4 / 3; translate: 0 -50%; padding: 5px; border-radius: 10px; background: #fff;
+  box-shadow: 0 14px 36px rgb(0 0 0 / .3); pointer-events: none; opacity: 0; scale: .7; rotate: 4deg; transition: opacity .25s, scale .4s cubic-bezier(.2,1.4,.4,1), rotate .4s, top .3s; z-index: 2; }
+.cg-peek.on { opacity: 1; scale: 1; rotate: 2deg; }
+.cg-peek img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }`,
+  mount: mountCollageGlobe,
+  absolute: ['image1', 'image2', 'image3', 'image4', 'image5', 'image6'],
+  defaults: { size: 210, strips: 6, spin: 1, expand: 3, tear: 1, shading: 1, peek: true, ...GLOBE_IMAGES },
+  controls: [
+    ['size', 'Size', 'range', 120, 320, 2, 'px'], ['strips', 'Strips', 'range', 3, 6, 1], ['spin', 'Spin', 'range', 0, 4, 0.05, '×'],
+    ['expand', 'Hover Expand', 'range', 1, 6, 0.1, '×'], ['tear', 'Torn Edges', 'range', 0, 3, 0.05, '×'], ['shading', 'Shading', 'range', 0, 1.5, 0.05],
+    ['peek', 'Photo Preview', 'toggle'],
+    ['image1', 'Strip 1', 'text', 300], ['image2', 'Strip 2', 'text', 300], ['image3', 'Strip 3', 'text', 300], ['image4', 'Strip 4', 'text', 300], ['image5', 'Strip 5', 'text', 300], ['image6', 'Strip 6', 'text', 300],
+  ],
+  props: { size: 'The globe\'s width in px.', strips: 'How many photo strips wrap it, top to bottom.', spin: 'How fast the strips drift round; 0 stops it.', expand: 'How much taller a hovered strip grows.', tear: 'How ragged the torn strip edges are.', shading: 'How round and shadowed the ball looks.', peek: 'Pop out a larger preview of the hovered photo.', image1: 'Photo URL for the top strip.', image2: 'Photo for strip 2.', image3: 'Photo for strip 3.', image4: 'Photo for strip 4.', image5: 'Photo for strip 5.', image6: 'Photo for the bottom strip.' },
+};
+
+// ---- pixel bot: the site's little robot, big; its eyes follow you, it blinks, and it hops when tapped ----
+function mountPixelBot(host, o) {
+  const root = document.createElement('div');
+  root.className = 'pbot';
+  root.innerHTML = `<button type="button" class="pbot-body" aria-label="Pixel bot"><svg viewBox="-1 -1 14 14" shape-rendering="crispEdges" aria-hidden="true">
+    <path class="pbot-shell" d="M5 0h2v1H5zM5.5 1h1v1h-1zM2 2h8v1H2zM1 3h10v6H1zM2 9h8v1H2zM4 10h4v1H4zM0 5h1v2H0zM11 5h1v2h-1z"/>
+    <g class="pbot-face"><path class="pbot-eyes" d="M3 4h2v2H3zM7 4h2v2H7z"/><path class="pbot-mouth" d="M4 7h4v1H4z"/></g></svg></button>`;
+  host.append(root);
+  const btn = root.firstElementChild, face = root.querySelector('.pbot-face'), eyes = root.querySelector('.pbot-eyes'), mouth = root.querySelector('.pbot-mouth');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let blinkT = 0, idleT = 0;
+  function style() {
+    root.style.setProperty('--pb-size', `${o.size}px`);
+    // matching the theme, it's drawn in the page's own ink so it shows in light and dark mode
+    const t = o.matchTheme;
+    root.style.setProperty('--pb-color', t ? 'var(--s-fg, #e8e8ec)' : o.color);
+    root.style.setProperty('--pb-face', t ? 'var(--s-bg, #121214)' : o.face);
+    root.style.setProperty('--pb-hover', t ? 'color-mix(in srgb, var(--s-fg, #fff) 70%, transparent)' : o.hoverColor);
+  }
+  // the eyes snap a whole pixel toward the pointer, like the one in the rail
+  function look(dx, dy) {
+    const sx = Math.abs(dx) < 0.15 ? 0 : Math.sign(dx), sy = Math.abs(dy) < 0.2 ? 0 : Math.sign(dy);
+    face.style.transform = `translate(${sx}px, ${Math.max(0, sy)}px)`;
+  }
+  function onMove(e) {
+    const r = btn.getBoundingClientRect();
+    look((e.clientX - (r.left + r.width / 2)) / r.width, (e.clientY - (r.top + r.height / 2)) / r.height);
+    clearTimeout(idleT);
+    idleT = setTimeout(wander, 2200);
+  }
+  // left alone, it glances left and right on its own
+  function wander() { if (reduce || o.still) return; look(-1, 0); setTimeout(() => look(1, 0), 700); setTimeout(() => look(0, 0), 1400); idleT = setTimeout(wander, 4200); }
+  function blink() {
+    eyes.style.transform = 'scaleY(.15)';
+    setTimeout(() => { eyes.style.transform = ''; }, 120);
+  }
+  function blinkLoop() { if (reduce || o.still || !o.blink) return; blinkT = setTimeout(() => { blink(); blinkLoop(); }, 1800 + Math.random() * 3200); }
+  function hop() {
+    btn.classList.remove('hop'); void btn.offsetWidth; btn.classList.add('hop');
+    mouth.setAttribute('d', 'M4 7h4v1H4zM3 6h1v1H3zM8 6h1v1H8z');
+    blink();
+    setTimeout(() => mouth.setAttribute('d', 'M4 7h4v1H4z'), 700);
+  }
+  style();
+  if (!o.still) {
+    const scope = o.page ? window : root;
+    scope.addEventListener('pointermove', onMove);
+    btn.addEventListener('click', hop);
+    blinkLoop();
+    idleT = setTimeout(wander, 1500);
+    root._off = () => scope.removeEventListener('pointermove', onMove);
+  }
+  return {
+    set(p) { const b = o.blink; o = { ...o, ...p }; style(); if (!b && o.blink) blinkLoop(); },
+    replay() { hop(); },
+    destroy() { clearTimeout(blinkT); clearTimeout(idleT); root._off?.(); root.remove(); },
+  };
+}
+
+export const pixelBot = {
+  id: 'pixel-bot', name: 'Pixel Bot', category: 'AI', added: '2026-12-13', ratio: '4 / 3', fills: true,
+  desc: 'The little pixel robot from this site, big. Its eyes follow your pointer a pixel at a time, it blinks, glances around when left alone, and hops with a smile when you tap it.',
+  about: 'a chunky pixel-art robot head drawn on a 12 by 12 grid with crisp square pixels: an antenna on top, a rounded square head, little ears on each side and a chin, with two square eyes and a flat mouth cut out of the face. Its eyes snap one whole pixel toward wherever the pointer is. It blinks now and then, glances left and right when nothing is happening, changes colour when hovered, and when tapped it hops up and smiles for a moment.',
+  feel: (s) => `${s.size}px tall, ${s.matchTheme ? 'drawn in the page\'s own text colour with a face in its background colour' : `${s.color} with a ${s.face} face, turning ${s.hoverColor} on hover`}. ${s.blink ? 'It blinks every few seconds.' : 'It never blinks.'} ${s.page ? 'Its eyes follow the pointer anywhere on the page.' : 'Its eyes follow the pointer inside its area.'} Tap it and it hops and smiles.`,
+  css: `.pbot { position: absolute; inset: 0; display: grid; place-items: center; }
+.pbot-body { display: block; width: var(--pb-size); height: var(--pb-size); padding: 0; border: 0; background: none; color: var(--pb-color); cursor: pointer; transition: color .2s steps(2, end); }
+.pbot-body:hover, .pbot-body:focus-visible { color: var(--pb-hover); outline: none; }
+.pbot-body svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pbot-shell { fill: currentColor; }
+.pbot-face { fill: var(--pb-face); transition: transform .12s steps(2, end); }
+.pbot-eyes { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .06s steps(1, end); }
+.pbot-body.hop { animation: pbot-hop .6s steps(6, end); }
+@keyframes pbot-hop { 0%, 100% { translate: 0 0; } 30% { translate: 0 -14%; } 55% { translate: 0 -4%; } 70% { translate: 0 -8%; } }
+@media (prefers-reduced-motion: reduce) { .pbot-body.hop { animation: none; } }`,
+  mount: mountPixelBot,
+  defaults: { size: 80, color: '#e8e8ec', face: '#121214', hoverColor: '#ffffff', matchTheme: true, blink: true, page: false },
+  controls: [['size', 'Size', 'range', 40, 260, 2, 'px'], ['matchTheme', 'Match Theme', 'toggle'], ['blink', 'Blink', 'toggle'], ['page', 'Watch Whole Page', 'toggle'], ['color', 'Body', 'color'], ['face', 'Face', 'color'], ['hoverColor', 'Hover', 'color']],
+  props: { size: 'The robot\'s height in px.', color: 'The body colour.', face: 'The colour of the eyes and mouth.', hoverColor: 'The body colour while hovered.', matchTheme: 'Use the page\'s own text and background colours instead of the picked ones.', blink: 'Blink every few seconds.', page: 'Follow the pointer anywhere on the page, not just inside its area.' },
+};
+
+// ---- diorama globe: the collage globe photo, cut out; it tilts toward you and each landscape band lifts off when hovered ----
+function mountDioramaGlobe(host, o) {
+  // the landscape bands, by height on the ball (kept inside so the exported code stands alone)
+  const DG_BANDS = [
+    { name: 'Ocean & travellers', top: 1, bottom: 17 },
+    { name: 'Forest', top: 12, bottom: 27 },
+    { name: 'Snowy mountains', top: 26, bottom: 49 },
+    { name: 'Red desert', top: 47, bottom: 72 },
+    { name: 'Canyon', top: 72, bottom: 86 },
+    { name: 'Coral shore', top: 85, bottom: 99 },
+  ];
+  const root = document.createElement('div');
+  root.className = 'dglobe';
+  root.innerHTML = `<div class="dg-floor" aria-hidden="true"></div><div class="dg-ball"><img class="dg-img" alt="" draggable="false">${DG_BANDS.map((b, i) => `<img class="dg-band" data-i="${i}" alt="" draggable="false" style="clip-path: inset(${b.top}% 0 ${100 - b.bottom}% 0)">`).join('')}<div class="dg-gloss" aria-hidden="true"></div></div><span class="dg-label" aria-live="polite"></span>`;
+  host.append(root);
+  const ball = root.querySelector('.dg-ball'), imgs = root.querySelectorAll('img'), bands = [...root.querySelectorAll('.dg-band')], label = root.querySelector('.dg-label');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let rx = 0, ry = 0, tx = 0, ty = 0, t = 0, raf = 0, last = 0, open = -1;
+  function style() {
+    imgs.forEach((im) => { if (im.getAttribute('src') !== o.image) im.src = o.image; });
+    root.style.setProperty('--dg-size', `${o.size}px`);
+    root.style.setProperty('--dg-lift', o.lift);
+  }
+  function show(i) {
+    if (i === open) return;
+    open = i;
+    bands.forEach((b, j) => b.classList.toggle('on', j === i));
+    root.classList.toggle('is-open', i >= 0);
+    if (i >= 0 && o.labels) {
+      label.textContent = DG_BANDS[i].name;
+      label.style.top = `${(DG_BANDS[i].top + DG_BANDS[i].bottom) / 2}%`;
+      label.classList.add('on');
+    } else label.classList.remove('on');
+  }
+  // which band is under the pointer, by height on the ball
+  function bandAt(e) {
+    const r = ball.getBoundingClientRect(), y = ((e.clientY - r.top) / r.height) * 100, x = (e.clientX - r.left) / r.width - 0.5;
+    if (Math.abs(x) > 0.5 || y < 0 || y > 100) return -1;
+    let best = -1;
+    DG_BANDS.forEach((b, i) => { if (y >= b.top && y < b.bottom) best = i; });
+    return best;
+  }
+  function move(e) {
+    const r = root.getBoundingClientRect();
+    tx = ((e.clientY - r.top) / r.height - 0.5) * -2 * o.tilt;
+    ty = ((e.clientX - r.left) / r.width - 0.5) * 2 * o.tilt;
+    show(bandAt(e));
+  }
+  function leave() { tx = ty = 0; show(-1); }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 1 / 60); last = now; t += dt;
+    rx += (tx - rx) * Math.min(1, dt * 6); ry += (ty - ry) * Math.min(1, dt * 6);
+    const bob = reduce ? 0 : Math.sin(t * 1.4) * 4 * o.float;
+    ball.style.transform = `translateY(${bob.toFixed(2)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    root.style.setProperty('--dg-bob', `${bob.toFixed(2)}px`);
+    root.style.setProperty('--dg-gx', `${50 + ry * 2}%`); root.style.setProperty('--dg-gy', `${30 - rx * 2}%`);
+    raf = requestAnimationFrame(frame);
+  }
+  style();
+  if (!o.still) {
+    root.addEventListener('pointermove', move);
+    root.addEventListener('pointerleave', leave);
+    last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  return {
+    set(p) { o = { ...o, ...p }; style(); },
+    replay() { let i = 0; const step = () => { show(i < bands.length ? i++ : -1); if (i <= bands.length && open !== -1) setTimeout(step, 380); }; step(); },
+    destroy() { cancelAnimationFrame(raf); root.remove(); },
+  };
+}
+
+export const dioramaGlobe = {
+  id: 'diorama-globe', name: 'Diorama Globe', category: 'Media', added: '2026-12-13', ratio: '4 / 3', fills: true,
+  desc: 'A collage globe of stacked landscapes, cut out of its photo. It floats, tilts toward your pointer, and each landscape band lifts off the ball with its name when you hover it.',
+  about: 'a handmade collage globe, cut out of its photo with no background: from top to bottom, a blue ocean cap with tiny model people and cars riding on top, a band of green forest, black-and-white snowy mountains under a dark sky, a bright red desert of mesas with little pink clouds, a black-and-white canyon, and a crust of red coral at the base. It floats gently up and down over a soft shadow and tilts in 3D toward the pointer with a glossy highlight. Hovering a band lifts that strip of landscape off the ball, a little bigger and casting a shadow, while the rest dims, and a small label names it.',
+  feel: (s) => `${s.size}px across, floating ${s.float}× and tilting up to ${s.tilt}° toward the pointer. A hovered band lifts out ${Math.round(s.lift * 100)}%${s.labels ? ' and a label names it' : ''}.`,
+  css: `.dglobe { position: absolute; inset: 0; display: grid; place-items: center; perspective: 900px; }
+.dg-ball { position: relative; width: var(--dg-size); aspect-ratio: 600 / 592; will-change: transform; }
+.dg-ball img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.dg-img { transition: filter .3s; }
+.dglobe.is-open .dg-img { filter: brightness(.6) saturate(.8); }
+.dg-band { opacity: 0; pointer-events: none; transform: scale(1); transition: opacity .2s, transform .45s cubic-bezier(.2,1.4,.4,1), filter .3s; }
+.dg-band.on { opacity: 1; z-index: 1; transform: scale(calc(1 + var(--dg-lift))); }
+.dg-gloss { position: absolute; inset: 4% 6% 6%; border-radius: 50%; pointer-events: none; mix-blend-mode: soft-light;
+  background: radial-gradient(circle at var(--dg-gx, 50%) var(--dg-gy, 30%), rgb(255 255 255 / .55), transparent 45%); }
+.dg-floor { position: absolute; left: 50%; top: 50%; width: calc(var(--dg-size) * .7); height: calc(var(--dg-size) * .1); border-radius: 50%;
+  translate: -50% calc(var(--dg-size) * .5); background: rgb(0 0 0 / .4); filter: blur(10px); pointer-events: none; scale: calc(1 - var(--dg-bob, 0px) / 60px); }
+.dg-label { position: absolute; left: calc(50% + var(--dg-size) * .52); translate: 0 -50%; padding: 5px 10px; border-radius: 999px; background: #fff; color: #111;
+  font: 600 12px system-ui, sans-serif; white-space: nowrap; box-shadow: 0 6px 18px rgb(0 0 0 / .25); pointer-events: none; opacity: 0; scale: .8; transition: opacity .2s, scale .3s cubic-bezier(.2,1.4,.4,1), top .3s; }
+.dg-label.on { opacity: 1; scale: 1; }`,
+  mount: mountDioramaGlobe,
+  absolute: ['image'],
+  defaults: { image: 'portfolio/media/diorama-globe.webp', size: 160, tilt: 14, float: 1, lift: 0.07, labels: true },
+  controls: [['size', 'Size', 'range', 120, 340, 2, 'px'], ['tilt', 'Tilt', 'range', 0, 30, 1, '°'], ['float', 'Float', 'range', 0, 3, 0.05, '×'], ['lift', 'Band Lift', 'range', 0, 0.2, 0.01], ['labels', 'Labels', 'toggle'], ['image', 'Image URL', 'text', 300]],
+  props: { image: 'The cut-out globe picture.', size: 'The globe\'s width in px.', tilt: 'How far it tilts toward the pointer.', float: 'How much it bobs up and down.', lift: 'How far a hovered band grows out of the ball.', labels: 'Show the name of the hovered band.' },
+};
+
+// ---- glass cube: a clear block with glowing edges and a frosted, fuzzy core; it turns on its own and you can spin it any way ----
+function mountGlassCube(host, o) {
+  const root = document.createElement('div');
+  root.className = 'gcube';
+  const fid = `gc-fuzz-${Math.random().toString(36).slice(2, 8)}`;
+  const faces = (cls) => ['front', 'back', 'right', 'left', 'top', 'bottom'].map((f) => `<div class="${cls} ${f}"></div>`).join('');
+  root.innerHTML = `<svg class="gc-defs" aria-hidden="true"><filter id="${fid}" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+    <div class="gc-floor" aria-hidden="true"></div>
+    <div class="gc-view" role="img" aria-label="A glass cube with a frosted core. Drag or click to spin it."><div class="gc-spin">${faces('gc-glass')}<div class="gc-core">${faces('gc-cf')}</div></div></div>`;
+  host.append(root);
+  const view = root.querySelector('.gc-view'), spin = root.querySelector('.gc-spin');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // turning is kept as a rotation matrix, so a drag always turns it the way your hand moves, whatever side faces you
+  let M = new DOMMatrix().rotate(-22, 0, 0).rotate(0, 34, 0), wx = 0, wy = 0, drag = false, moved = false, lx = 0, ly = 0, lt = 0, raf = 0, last = 0;
+  function style() {
+    root.style.setProperty('--gc-size', `${o.size}px`);
+    root.style.setProperty('--gc-glass', o.glass);
+    root.style.setProperty('--gc-edge', o.edge);
+    root.style.setProperty('--gc-core', o.core);
+    root.style.setProperty('--gc-coreImg', `url("${o.coreImage}")`); root.style.setProperty('--gc-frostImg', `url("${o.frostImage}")`);
+    // the photo's block is violet (about 268°); turn it to the chosen colour
+    const hx = o.core.replace('#', ''), [R, G, B] = [0, 2, 4].map((i) => parseInt(hx.slice(i, i + 2), 16) / 255), mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn;
+    let h = 0; if (d) h = mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4;
+    root.style.setProperty('--gc-coreHue', `${Math.round(h * 60 + 360 - 268) % 360}deg`);
+    root.style.setProperty('--gc-coreSat', (mx ? d / mx : 0) / 0.5);
+    root.style.setProperty('--gc-coreSize', o.coreSize);
+    root.style.setProperty('--gc-glow', o.glow);
+  }
+  const turn = (ax, ay) => { const a = Math.hypot(ax, ay); if (a > 1e-4) M = new DOMMatrix().rotateAxisAngle(ax, ay, 0, a).multiply(M); };
+  function paint() { spin.style.transform = M.toString(); }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 1 / 60); last = now;
+    if (!drag) {
+      // after a flick it coasts and slows down, settling back to its own slow turn
+      // both directions slow down alike; its own slow turn runs underneath
+      const damp = Math.exp(-dt * 1.6);
+      wx *= damp; wy *= damp;
+      turn(wx * dt, wy * dt);
+      if (!reduce && o.spin) turn(0, o.spin * 24 * dt);
+    }
+    paint();
+    raf = requestAnimationFrame(frame);
+  }
+  function down(e) { drag = true; moved = false; lx = e.clientX; ly = e.clientY; lt = e.timeStamp; wx = wy = 0; view.setPointerCapture(e.pointerId); root.classList.add('held'); }
+  function move(e) {
+    if (!drag) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly, dt = Math.max(8, e.timeStamp - lt) / 1000;
+    if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+    turn(-dy * 0.5, dx * 0.5);
+    wx = (-dy * 0.5) / dt * 0.6; wy = (dx * 0.5) / dt * 0.6;
+    lx = e.clientX; ly = e.clientY; lt = e.timeStamp;
+  }
+  function up(e) {
+    if (!drag) return;
+    drag = false; root.classList.remove('held');
+    // a plain click flicks it away from where you clicked: click the right side and it spins right, the top and it tips back
+    if (!moved) {
+      const r = view.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
+      wy = nx * 900 * o.flick; wx = -ny * 900 * o.flick;
+    }
+  }
+  style(); paint();
+  if (!o.still) {
+    view.addEventListener('pointerdown', down); view.addEventListener('pointermove', move);
+    view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+    last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  return {
+    set(p) { o = { ...o, ...p }; style(); },
+    replay() { wx = 300 * o.flick; wy = 520 * o.flick; },
+    destroy() { cancelAnimationFrame(raf); root.remove(); },
+  };
+}
+
+export const glassCube = {
+  id: 'glass-cube', name: 'Glass Cube', category: 'Effects', added: '2026-12-13', ratio: '4 / 3', fills: true,
+  desc: 'A clear glass cube with glowing green edges and a frosted, fuzzy violet block inside. It turns slowly on its own; drag it or click any side to spin it in that direction. Every colour can be changed.',
+  about: 'a cube of clear glass, with no background, lit from inside: its faces are faintly tinted and see-through, every edge glows a thin neon green, and lines of light cross the top and bottom faces. Inside floats a smaller block that looks frosted and fuzzy, its faces a soft violet with rough, crumbly edges like ice or felt. It turns slowly on its own, floating over a soft glow on the ground. Drag it to turn it any way your hand moves; flick it and it coasts and slows down. A plain click spins it away from where you clicked: the right side spins it right, the top tips it back.',
+  feel: (s) => `${s.size}px cube turning at ${s.spin}× speed. Glass tinted ${s.glass}, edges glowing ${s.edge} at ${s.glow}× strength, frosted core ${s.core} at ${Math.round(s.coreSize * 100)}% of the cube. A click flicks it ${s.flick}× as hard; a drag turns it any direction.`,
+  css: `.gcube { position: absolute; inset: 0; display: grid; place-items: center; perspective: 900px; }
+.gc-defs { position: absolute; width: 0; height: 0; }
+.gc-view { width: var(--gc-size); height: var(--gc-size); cursor: grab; touch-action: none; perspective: calc(var(--gc-size) * 6); }
+.gcube.held .gc-view { cursor: grabbing; }
+.gc-spin { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.gc-glass, .gc-cf { position: absolute; inset: 0; backface-visibility: visible; }
+/* clear glass from the photo: dark-free frost specks, a faint violet tint, thin pale edges and a green glow along the bottom */
+.gc-glass::before { content: ''; position: absolute; inset: 0; background: var(--gc-frostImg) center / cover; opacity: .28; }
+.gc-glass { background: linear-gradient(160deg, color-mix(in srgb, var(--gc-glass) 16%, transparent), color-mix(in srgb, var(--gc-glass) 6%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc-glass) 55%, white), inset 0 -2px 0 color-mix(in srgb, var(--gc-edge) 90%, white), inset 0 calc(-8px * var(--gc-glow)) calc(10px * var(--gc-glow)) calc(-6px * var(--gc-glow)) var(--gc-edge); }
+.gc-glass.top, .gc-glass.bottom { background:
+  linear-gradient(45deg, transparent calc(50% - 1px), color-mix(in srgb, var(--gc-edge) 85%, white) 50%, transparent calc(50% + 1px)),
+  linear-gradient(-45deg, transparent calc(50% - 1px), color-mix(in srgb, var(--gc-edge) 85%, white) 50%, transparent calc(50% + 1px)),
+  linear-gradient(135deg, color-mix(in srgb, var(--gc-glass) 55%, white 10%), color-mix(in srgb, var(--gc-glass) 30%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc-glass) 50%, white), 0 0 calc(12px * var(--gc-glow)) color-mix(in srgb, var(--gc-edge) 35%, transparent); }
+.gc-glass.top::after, .gc-glass.bottom::after { content: ''; position: absolute; inset: 0; filter: blur(calc(3px * var(--gc-glow))); opacity: .8; background:
+  linear-gradient(45deg, transparent 48%, var(--gc-edge) 50%, transparent 52%), linear-gradient(-45deg, transparent 48%, var(--gc-edge) 50%, transparent 52%); }
+.gc-glass.front { transform: translateZ(calc(var(--gc-size) / 2)); }
+.gc-glass.back { transform: rotateY(180deg) translateZ(calc(var(--gc-size) / 2)); }
+.gc-glass.right { transform: rotateY(90deg) translateZ(calc(var(--gc-size) / 2)); }
+.gc-glass.left { transform: rotateY(-90deg) translateZ(calc(var(--gc-size) / 2)); }
+.gc-glass.top { transform: rotateX(90deg) translateZ(calc(var(--gc-size) / 2)); }
+.gc-glass.bottom { transform: rotateX(-90deg) translateZ(calc(var(--gc-size) / 2)); }
+.gc-core { position: absolute; inset: calc(var(--gc-size) * (1 - var(--gc-coreSize)) / 2); transform-style: preserve-3d; --c: calc(var(--gc-size) * var(--gc-coreSize) / 2); }
+/* the frosted block is the photo's own block face, recoloured by the core colour */
+.gc-cf { border-radius: 4%; opacity: .82; background: var(--gc-coreImg) center / cover, color-mix(in srgb, var(--gc-core) 22%, transparent); filter: hue-rotate(var(--gc-coreHue)) saturate(var(--gc-coreSat)); }
+.gc-cf.front { transform: translateZ(var(--c)); }
+.gc-cf.back { transform: rotateY(180deg) translateZ(var(--c)); }
+.gc-cf.right { transform: rotateY(90deg) translateZ(var(--c)); }
+.gc-cf.left { transform: rotateY(-90deg) translateZ(var(--c)); }
+.gc-cf.top { transform: rotateX(90deg) translateZ(var(--c)); }
+.gc-cf.bottom { transform: rotateX(-90deg) translateZ(var(--c)); }
+.gc-floor { position: absolute; left: 50%; top: 50%; width: calc(var(--gc-size) * 1.3); height: calc(var(--gc-size) * .16); translate: -50% calc(var(--gc-size) * .78);
+  border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--gc-glass) 45%, transparent), transparent); filter: blur(6px); pointer-events: none; }`,
+  mount: mountGlassCube,
+  local: { coreImage: 'portfolio/media/glass-core.webp', frostImage: 'portfolio/media/glass-frost.webp' },
+  defaults: { coreImage: 'portfolio/media/glass-core.webp', frostImage: 'portfolio/media/glass-frost.webp', size: 140, spin: 0.6, flick: 1, glass: '#8f8cff', edge: '#9dff5c', core: '#b27df0', coreSize: 0.66, glow: 1 },
+  controls: [
+    ['size', 'Size', 'range', 70, 240, 2, 'px'], ['spin', 'Spin', 'range', 0, 3, 0.05, '×'], ['flick', 'Click Flick', 'range', 0, 3, 0.05, '×'],
+    ['coreSize', 'Core Size', 'range', 0.3, 0.9, 0.01], ['glow', 'Edge Glow', 'range', 0, 3, 0.05, '×'],
+    ['glass', 'Glass', 'color'], ['edge', 'Edges', 'color'], ['core', 'Core', 'color'], ['coreImage', 'Core Image', 'text', 300], ['frostImage', 'Frost Image', 'text', 300],
+  ],
+  props: { size: 'The cube\'s width in px.', spin: 'How fast it turns on its own; 0 stops it.', flick: 'How hard a click spins it.', coreSize: 'How big the frosted block inside is.', glow: 'How brightly the edges glow.', glass: 'The glass tint.', edge: 'The glowing edge colour.', core: 'The frosted core colour.' },
+};
+
+// ---- letter envelope: the photographed blue envelope, cut out in layers, with a letter you can pull out ----
+function mountLetterEnvelope(host, o) {
+  // outlines traced on the 710 x 830 photo: the envelope with its open flap, the letter as it shows, and the front pocket
+  const W = 710, H = 830;
+  const poly = (pts) => `polygon(${pts.map(([x, y]) => `${(x / W * 100).toFixed(2)}% ${(y / H * 100).toFixed(2)}%`).join(', ')})`;
+  const BACK = [[355, 10], [560, 165], [640, 240], [678, 318], [690, 560], [700, 790], [35, 818], [10, 345], [40, 262], [200, 122]];
+  const INSIDE = [[40, 262], [200, 122], [355, 26], [560, 165], [640, 240], [678, 318], [416, 521], [290, 521], [10, 345]];
+  const LETTER = [[66, 138], [300, 150], [470, 170], [625, 193], [608, 255], [601, 372], [64, 372]];
+  const SHEET = [[66, 300], [604, 300], [598, 730], [72, 728]];
+  const POCKET = [[10, 345], [290, 521], [416, 521], [678, 318], [690, 560], [700, 790], [35, 818]];
+  const root = document.createElement('div');
+  root.className = 'lenv';
+  root.innerHTML = `<div class="le-art" role="img" aria-label="A blue envelope holding a handwritten letter. Drag the letter up or click it to pull it out.">
+      <div class="le-back"><div class="le-img" style="clip-path:${poly(BACK)}"></div><div class="le-inside" style="clip-path:${poly(INSIDE)}"></div></div>
+      <div class="le-letter"><div class="le-sheet" style="clip-path:${poly(SHEET)}"></div><div class="le-img" style="clip-path:${poly(LETTER)}"></div></div>
+      <div class="le-front"><div class="le-img" style="clip-path:${poly(POCKET)}"></div></div>
+    </div>`;
+  host.append(root);
+  const art = root.querySelector('.le-art'), letter = root.querySelector('.le-letter');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let p = 0, target = 0, v = 0, drag = null, raf = 0;
+  function style() {
+    root.style.setProperty('--le-img', `url("${o.image}")`);
+    root.style.setProperty('--le-size', `${o.size}px`);
+    root.style.setProperty('--le-paper', o.paper);
+    root.style.setProperty('--le-lines', `url("${o.lines}")`);
+    root.style.setProperty('--le-inside', o.inside);
+  }
+  function paint() {
+    // the letter rises by up to half the envelope's height, tipping slightly as it comes free
+    letter.style.transform = `translateY(${-p * o.pull * 52}%) rotate(${-p * p * o.tilt}deg)`;
+    // once its bottom has cleared the pocket it moves in front, so it can be read over the envelope
+    root.classList.toggle('out', p > 0.94);
+  }
+  function frame() {
+    raf = 0;
+    if (drag) { paint(); return; }
+    // a soft spring toward where it should rest
+    const k = 140, c = 2 * Math.sqrt(k) * (1 - o.bounce * 0.8);
+    v += (k * (target - p) - c * v) / 60; p += v / 60;
+    if (Math.abs(target - p) < 0.001 && Math.abs(v) < 0.001) { p = target; v = 0; paint(); return; }
+    paint(); raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  function down(e) {
+    drag = { y: e.clientY, p, moved: false };
+    letter.setPointerCapture(e.pointerId); root.classList.add('held');
+  }
+  function move(e) {
+    if (!drag) return;
+    const dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 3) drag.moved = true;
+    const span = art.getBoundingClientRect().height * 0.52 * o.pull;
+    const raw = drag.p - dy / span;
+    // past either end it drags with resistance
+    p = raw < 0 ? raw * 0.25 : raw > 1 ? 1 + (raw - 1) * 0.25 : raw;
+    kick();
+  }
+  function up() {
+    if (!drag) return;
+    const was = drag; drag = null; root.classList.remove('held');
+    target = was.moved ? (p > (was.p > 0.5 ? 0.6 : 0.35) ? 1 : 0) : (target > 0.5 ? 0 : 1);
+    if (reduce) { p = target; paint(); return; }
+    kick();
+  }
+  style(); paint();
+  if (!o.still) {
+    letter.addEventListener('pointerdown', down); letter.addEventListener('pointermove', move);
+    letter.addEventListener('pointerup', up); letter.addEventListener('pointercancel', up);
+  }
+  return {
+    set(q) { o = { ...o, ...q }; style(); paint(); },
+    replay() { p = 0; v = 0; target = 1; paint(); kick(); },
+    destroy() { cancelAnimationFrame(raf); root.remove(); },
+  };
+}
+
+export const letterEnvelope = {
+  id: 'letter-envelope', name: 'Letter Envelope', category: 'Effects', added: '2026-12-14', ratio: '4 / 5', fills: true,
+  desc: 'A photographed pale-blue envelope with a handwritten letter tucked inside, cut out with no background. Drag the letter up, or click it, to pull it out; it springs back in when you let go early.',
+  about: 'an old photograph of an open pale-blue envelope, cut out so there is no background: its pointed flap stands open behind, and a cream sheet of handwritten cursive sits inside, half hidden by the front pocket. Drag the letter upward and it slides out of the envelope; pull it far enough and it comes free, tips slightly and moves in front of the envelope, otherwise it springs back in. A click pulls it out or tucks it back.',
+  feel: (s) => `${s.size}px wide envelope. The letter rises ${Math.round(s.pull * 100)}% of the way out and tips ${s.tilt}° as it comes free, springing with ${s.bounce} bounce.`,
+  css: `.lenv { position: absolute; inset: 0; display: grid; place-items: center; padding-top: calc(var(--le-size) * .55); box-sizing: border-box; overflow: visible; }
+.le-art { position: relative; width: var(--le-size); aspect-ratio: 710 / 830; }
+.le-back, .le-letter, .le-front { position: absolute; inset: 0; }
+.le-img, .le-inside, .le-sheet { position: absolute; inset: 0; }
+.le-img { background: var(--le-img) center / 100% 100% no-repeat; }
+/* the inside of the envelope, seen once the letter is out: the flap's shaded underside */
+.le-inside { background: linear-gradient(180deg, color-mix(in srgb, var(--le-inside) 82%, black) 0%, var(--le-inside) 45%, color-mix(in srgb, var(--le-inside) 70%, black) 100%); }
+.le-back { filter: drop-shadow(0 10px 18px rgb(0 0 0 / .28)); }
+.le-letter { z-index: 1; cursor: grab; touch-action: none; transform-origin: 50% 80%; filter: drop-shadow(0 3px 5px rgb(0 0 0 / .22)); }
+.lenv.held .le-letter { cursor: grabbing; }
+/* the part of the letter that was hidden in the pocket: more lines of the same handwriting */
+.le-sheet { background: var(--le-lines) 43% calc(var(--le-size) * 31 / 710) / 70.4% auto repeat-y, var(--le-paper); }
+.le-sheet::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 60%, rgb(0 0 0 / .12)); }
+.le-front { z-index: 2; pointer-events: none; filter: drop-shadow(0 -3px 4px rgb(0 0 0 / .18)); }
+.lenv.out .le-letter { z-index: 3; }`,
+  mount: mountLetterEnvelope,
+  local: { image: 'portfolio/media/letter-envelope.webp', lines: 'portfolio/media/letter-lines.webp' },
+  defaults: { image: 'portfolio/media/letter-envelope.webp', lines: 'portfolio/media/letter-lines.webp', size: 190, pull: 1, tilt: 4, bounce: 0.3, paper: '#ddd4c2', inside: '#8eaec3' },
+  controls: [
+    ['size', 'Size', 'range', 140, 380, 2, 'px'], ['pull', 'Pull Out', 'range', 0.4, 1.2, 0.01], ['tilt', 'Tilt', 'range', 0, 12, 0.5, '°'], ['bounce', 'Bounce', 'range', 0, 1, 0.01],
+    ['paper', 'Paper', 'color'], ['inside', 'Envelope Inside', 'color'], ['image', 'Image', 'text', 300], ['lines', 'Handwriting', 'text', 300],
+  ],
+  props: { size: 'The envelope\'s width in px.', pull: 'How far the letter comes out.', tilt: 'How much the letter tips once out.', bounce: 'How springy it is.', paper: 'The colour of the letter\'s hidden lower part.', inside: 'The colour inside the envelope.', image: 'The cut-out photo.' },
+};
+
+// ---- welcome card: a consent card whose header is thick crayon fur with the word drawn into it; the pointer combs the fur ----
+function mountWelcomeCard(host, o) {
+  const FONTS = { bubble: "900 1em 'Arial Black', 'Arial Rounded MT Bold', system-ui, sans-serif", chunky: "900 1em Impact, 'Haettenschweiler', sans-serif",
+    rounded: "800 1em 'Nunito', 'Arial Rounded MT Bold', system-ui, sans-serif", serif: "900 1em Georgia, 'Times New Roman', serif",
+    script: "700 1em 'Brush Script MT', 'Segoe Script', cursive", hand: "700 1em 'Segoe Print', 'Comic Sans MS', cursive", mono: "800 1em 'Courier New', ui-monospace, monospace" };
+  const root = document.createElement('div');
+  root.className = 'wcard-stage';
+  root.innerHTML = `<article class="wcard"><canvas class="wc-fur" aria-hidden="true"></canvas>
+      <div class="wc-body"><h3 class="wc-title"></h3><p class="wc-text"></p>
+      <button type="button" class="wc-go"><span></span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></article>`;
+  host.append(root);
+  const card = root.querySelector('.wcard'), cv = root.querySelector('.wc-fur'), ctx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, dpr = 1, strokes = [], raf = 0, ptr = null, lastPtr = null, calm = 0;
+  // a fixed random sequence, so the fur looks the same every time it is drawn
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const mix = (a, b, t) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
+  // the fur's bottom edge: ragged, with a speech-bubble point under the middle
+  const edge = (x) => { const u = x / W; const tail = Math.max(0, 1 - Math.abs(u - 0.47) / 0.09); return H * (0.8 + 0.035 * Math.sin(u * 37) + 0.025 * Math.sin(u * 91 + 1)) + tail * tail * H * 0.16; };
+  function build() {
+    W = card.clientWidth; if (W < 20) { W = 0; return; }
+    H = Math.round(W * 0.56); dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = (H * 1.18) * dpr; cv.style.height = `${H * 1.18}px`;
+    // the word, drawn once offscreen; fur that lands on it is painted pale
+    const m = document.createElement('canvas'); m.width = W; m.height = H; const mc = m.getContext('2d');
+    let fs = W * 0.2 * o.titleSize; mc.font = FONTS[o.font].replace('1em', `${fs}px`);
+    const tw = mc.measureText(o.title).width; if (tw > W * 0.84) { fs *= W * 0.84 / tw; mc.font = FONTS[o.font].replace('1em', `${fs}px`); }
+    mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillStyle = '#000'; mc.fillText(o.title, W / 2, H * 0.4);
+    const mask = mc.getImageData(0, 0, W, H).data, inWord = (x, y) => x >= 0 && y >= 0 && x < W && y < H && mask[((y | 0) * W + (x | 0)) * 4 + 3] > 100;
+    seed = 7; strokes = [];
+    const n = Math.round(W * H / 7 * o.density);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, y = rnd() * H * 1.18;
+      if (y > edge(x) + 4) continue;
+      // the fur lies in long sweeping waves; colour bands run from deep green to sunny yellow at the lower corners
+      const base = -0.5 + 0.55 * Math.sin(x / W * 4.2 + y / H * 2.3) + 0.3 * Math.sin(y / H * 7 - x / W * 3);
+      const warm = Math.max(0, Math.sin(x / W * 5.5 + 2.2 + y / H * 1.5)) * (y / H) * 1.1 + rnd() * 0.25;
+      const word = inWord(x, y);
+      const col = word ? mix(o.letters, '#ffffff', rnd() * 0.5) : warm > 0.95 ? mix(o.light, o.mid, rnd() * 0.35) : warm > 0.6 ? mix(o.mid, o.light, rnd() * 0.45) : mix(o.dark, o.mid, rnd() * rnd() * 0.8);
+      strokes.push({ x, y, a: base + (rnd() - 0.5) * 0.5, d: 0, len: (word ? 6 : 13) + rnd() * (word ? 5 : 14), w: word ? 2 : 1.6 + rnd() * 1.6, col, word });
+    }
+    // extra pale fur packed into the letters so the word reads clearly
+    for (let i = 0; i < n * 0.6; i++) {
+      const x = rnd() * W, y = rnd() * H;
+      if (!inWord(x, y)) continue;
+      strokes.push({ x, y, a: -0.4 + (rnd() - 0.5) * 0.9, d: 0, len: 5 + rnd() * 5, w: 1.8 + rnd() * 0.8, col: mix(o.letters, '#ffffff', rnd() * 0.6), word: true });
+    }
+    // the word's fur sits on top of the rest
+    strokes.sort((p, q) => p.word - q.word);
+    draw();
+  }
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H * 1.18);
+    ctx.lineCap = 'round';
+    // a solid deep-green bed under the fur, so no card shows through between strokes
+    ctx.fillStyle = o.dark; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0);
+    for (let x = W; x >= 0; x -= 3) ctx.lineTo(x, edge(x) - 10);
+    ctx.closePath(); ctx.fill();
+    for (const s of strokes) {
+      const a = s.a + s.d, dx = Math.cos(a) * s.len / 2, dy = Math.sin(a) * s.len / 2;
+      ctx.strokeStyle = s.col; ctx.lineWidth = s.w;
+      ctx.beginPath(); ctx.moveTo(s.x - dx, s.y - dy); ctx.lineTo(s.x + dx, s.y + dy); ctx.stroke();
+    }
+    // crayon grain: tiny pale flecks over the fur
+    seed = 99; ctx.fillStyle = 'rgb(255 255 255 / .35)';
+    for (let i = 0; i < W * H / 420; i++) { const x = rnd() * W, y = rnd() * H; if (y < edge(x) - 6) ctx.fillRect(x, y, 0.8, 0.8); }
+  }
+  function frame() {
+    raf = 0;
+    let busy = false;
+    if (ptr && lastPtr) {
+      // fur near the pointer is combed the way the pointer moves
+      const vx = ptr.x - lastPtr.x, vy = ptr.y - lastPtr.y, sp = Math.hypot(vx, vy), R = W * 0.16 * o.comb;
+      if (sp > 0.5) { const ang = Math.atan2(vy, vx);
+        for (const s of strokes) { const dd = Math.hypot(s.x - ptr.x, s.y - ptr.y); if (dd < R) { let diff = ang - (s.a + s.d); diff = Math.atan2(Math.sin(diff), Math.cos(diff)); if (Math.abs(diff) > Math.PI / 2) diff = diff - Math.sign(diff) * Math.PI; s.d += diff * (1 - dd / R) * 0.35; } } calm = 0; }
+      lastPtr = { ...ptr };
+    }
+    // and slowly settles back
+    calm++;
+    if (calm > 40) for (const s of strokes) { if (Math.abs(s.d) > 0.002) { s.d *= 1 - 0.02 * o.settle; busy = true; } else s.d = 0; }
+    else busy = true;
+    draw();
+    if (busy) raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { if (!raf && !reduce) raf = requestAnimationFrame(frame); };
+  function move(e) { const r = cv.getBoundingClientRect(); ptr = { x: e.clientX - r.left, y: e.clientY - r.top }; if (!lastPtr) lastPtr = { ...ptr }; kick(); }
+  function leave() { ptr = lastPtr = null; kick(); }
+  function apply() {
+    card.style.setProperty('--wc-w', `${o.size}px`);
+    card.style.setProperty('--wc-tag', o.tag);
+    card.style.setProperty('--wc-btn', o.button);
+    root.querySelector('.wc-title').textContent = o.heading;
+    const t = root.querySelector('.wc-text'); t.textContent = `${o.body ? `${o.body} ` : ''}By continuing you agree to the `;
+    const a1 = Object.assign(document.createElement('a'), { href: '#', textContent: 'User Agreement', className: 'wc-link' }), a2 = Object.assign(document.createElement('a'), { href: '#', textContent: 'Privacy Policy', className: 'wc-link' });
+    [a1, a2].forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
+    t.append(a1, ' and ', a2, '.');
+    root.querySelector('.wc-go span').textContent = o.cta;
+    build();
+  }
+  const fit = () => { const k = Math.min(1, (root.clientHeight - 16) / card.offsetHeight, (root.clientWidth - 16) / card.offsetWidth) * (o.still || o.tile ? 0.8 : 1); card.style.scale = k > 0 ? k : 1; };
+  const ro = new ResizeObserver(() => { if (Math.abs(card.clientWidth - W) > 1) build(); fit(); });
+  ro.observe(card); ro.observe(root);
+  requestAnimationFrame(() => requestAnimationFrame(fit));
+  apply();
+  if (!o.still) { cv.addEventListener('pointermove', move); cv.addEventListener('pointerleave', leave); }
+  if (document.fonts?.ready) document.fonts.ready.then(() => build());
+  return {
+    set(p) { o = { ...o, ...p }; apply(); },
+    replay() { for (const s of strokes) s.d = (Math.random() - 0.5) * 1.4; calm = 41; kick(); },
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); root.remove(); },
+  };
+}
+
+export const welcomeCard = {
+  id: 'welcome-card', name: 'Fur Welcome Card', category: 'Effects', added: '2026-12-14', ratio: '3 / 4', fills: true,
+  desc: 'A consent card topped with thick green crayon fur and a big fuzzy “Welcome” drawn into it. Run the pointer over the fur to comb it; it slowly settles back. The headline font can be changed.',
+  about: 'a rounded off-white welcome card. Its top is a band of thick, hand-drawn crayon fur in deep greens fading to bright yellow-green at the corners, flecked with white grain, with a ragged bottom edge that dips into a speech-bubble point. A big pale, fuzzy word (Welcome) is drawn into the fur itself. Moving the pointer over the fur combs it in the direction you move, and it slowly settles back. Below: a short bold heading, one line agreeing to the User Agreement and Privacy Policy, and a black pill button with an arrow.',
+  feel: (s) => `${s.size}px card. Headline “${s.title}” in the ${s.font} font, fur ${s.dark}/${s.mid}/${s.light} with letters ${s.letters}. The pointer combs the fur ${s.comb}× wide and it settles ${s.settle}× fast.`,
+  css: `.wcard-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.wcard { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: var(--wc-w); background: #f6f6f3; border-radius: 34px; overflow: hidden; box-shadow: 0 14px 40px rgb(0 0 0 / .1); color: #111; font-family: -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+.wc-fur { display: block; width: 100%; touch-action: none; }
+.wc-body { margin-top: -6%; padding: 0 9% 9%; text-align: center; }
+.wc-tag { margin: 0 0 6px; display: inline-flex; align-items: center; }
+.wc-tag mark { background: var(--wc-tag); color: #111; padding: 2px 5px; font-weight: 500; font-size: 14px; }
+.wc-caret { width: 6px; height: 24px; margin-left: 2px; border: 1.5px solid #111; border-width: 1.5px 0; position: relative; }
+.wc-caret::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1.5px; translate: -50% 0; background: #111; }
+.wc-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.wc-text { margin: 0 0 20px; font-size: 12px; line-height: 1.7; color: #555; }
+.wcard .wc-text a.wc-link { color: #111; text-decoration: underline; text-underline-offset: 3px; }
+.wc-go { display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px 12px 26px; border: 0; border-radius: 999px; background: var(--wc-btn); color: #fff; font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; transition: transform .2s; }
+.wc-go:hover { transform: translateY(-1px); }
+.wc-go:active { transform: scale(.97); }
+.wc-go svg { transition: translate .25s; }
+.wc-go:hover svg { translate: 3px 0; }`,
+  mount: mountWelcomeCard,
+  defaults: { size: 330, title: 'Welcome', font: 'bubble', titleSize: 0.85, density: 1, comb: 1, settle: 1,
+    dark: '#1c6f27', mid: '#3d9e2c', light: '#dff04f', letters: '#e9f7d8', tag: '#8ef08a', button: '#111111',
+    heading: 'Highlight any word to hear it read aloud',
+    body: '',
+    cta: 'Agree and continue' },
+  controls: [
+    ['font', 'Headline Font', 'select', [['bubble', 'Bubble'], ['chunky', 'Chunky'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['script', 'Script'], ['hand', 'Hand'], ['mono', 'Mono']]],
+    ['title', 'Headline', 'text', 16], ['size', 'Size', 'range', 240, 420, 2, 'px'], ['titleSize', 'Headline Size', 'range', 0.6, 1.4, 0.01], ['density', 'Fur Density', 'range', 0.5, 1.8, 0.05],
+    ['comb', 'Comb Reach', 'range', 0.3, 2.5, 0.05], ['settle', 'Settle Speed', 'range', 0.2, 3, 0.05],
+    ['dark', 'Deep Green', 'color'], ['mid', 'Mid Green', 'color'], ['light', 'Highlight', 'color'], ['letters', 'Letters', 'color'], ['button', 'Button', 'color'],
+    ['heading', 'Heading', 'text', 90], ['body', 'Body', 'text', 200], ['cta', 'Button Text', 'text', 30],
+  ],
+  props: { font: 'The headline font in the fur.', title: 'The word drawn into the fur.', size: 'Card width in px.', titleSize: 'How big the headline is.', density: 'How thick the fur is.', comb: 'How wide an area the pointer combs.', settle: 'How quickly combed fur lies back down.', dark: 'Deepest fur colour.', mid: 'Middle fur colour.', light: 'Bright fur at the corners.', letters: 'Colour of the headline fur.', button: 'Button colour.', heading: 'The bold heading.', body: 'The paragraph.', cta: 'The button text.' },
+};
+
+// ---- card deck: a loose stack of printed pass cards; drag or flick the top one away and it slips to the back ----
+function mountCardDeck(host, o) {
+  const CARDS = [
+    { kind: 'paper', top: 'Not a Membership Card', a: 'Guest', b: 'Pass', num: '100', unit: 'tokens incl.', note: 'Top ups\navailable :)', art: 'portfolio/media/diorama-globe.webp' },
+    { kind: 'blue', top: '500 tokens', a: 'Curious', b: 'Explorer', small: 'Membership Card of\nThe Daily Dispatch', note: 'Stirring', art: '' },
+    { kind: 'cream', top: '1,200 tokens', a: 'Trailblazer', b: '', small: 'Membership Card of The Daily Dispatch', note: 'Honed', art: 'portfolio/media/old-letter.webp' },
+    { kind: 'sky', top: 'Membership of The Daily Dispatch', a: 'Grand', b: 'Dispatcher', num: '2,400', unit: 'tokens', note: 'Unmatched\ncuriosity', art: '' },
+  ];
+  const root = document.createElement('div');
+  root.className = 'cdeck';
+  host.append(root);
+  // each place in the stack: how far it sits behind and how it is turned
+  const SLOT = [[0, 0, -1.5], [18, -22, 3.5], [-14, -34, -4.5], [26, -44, 6], [-6, -52, -2]];
+  let order = [], els = [], drag = null;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function cardHTML(c, i) {
+    const t = c.b ? `<span>${c.a}</span><span>${c.b}</span>` : `<span>${c.a}</span>`;
+    return `<article class="cd-card cd-${c.kind}" tabindex="0" aria-label="${c.a} ${c.b}">
+      <p class="cd-top">${c.top}${c.kind === 'blue' ? '<br>Curiosity <i>' + c.note + '</i>' : c.kind === 'cream' ? '<br>Curiosity <i>' + c.note + '</i>' : ''}</p>
+      ${c.art ? `<img class="cd-art" src="${c.art}" alt="" draggable="false">` : `<span class="cd-orb" aria-hidden="true"></span>`}
+      <h4 class="cd-title ${c.b ? 'split' : ''}">${t}</h4>
+      ${c.num ? `<p class="cd-num"><b>${c.num}</b>${c.unit}</p>` : ''}
+      ${c.small ? `<p class="cd-small">${c.small.replace('\n', '<br>')}</p>` : ''}
+      ${c.kind === 'paper' || c.kind === 'sky' ? `<p class="cd-note">${c.note.replace('\n', '<br>')}</p>` : ''}
+    </article>`;
+  }
+  function build() {
+    root.innerHTML = CARDS.slice(0, o.count).map(cardHTML).join('');
+    els = [...root.querySelectorAll('.cd-card')];
+    order = els.map((_, i) => i);
+    els.forEach((el) => {
+      el.addEventListener('pointerdown', (e) => down(e, el));
+      el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && el === els[order[0]]) { e.preventDefault(); toBack(1, 0); } });
+    });
+    place(true);
+  }
+  // put every card in its slot; the top card is the first in the order
+  function place(instant) {
+    order.forEach((idx, pos) => {
+      const el = els[idx], s = SLOT[Math.min(pos, SLOT.length - 1)], k = o.spread;
+      el.style.zIndex = String(100 - pos);
+      el.style.transition = instant || reduce ? 'none' : `transform ${0.55 / o.speed}s cubic-bezier(.2,.9,.25,1.1)`;
+      el.style.transform = `translate(${s[0] * k}px, ${s[1] * k}px) rotate(${s[2] * k}deg) scale(${1 - pos * 0.02})`;
+      el.classList.toggle('front', pos === 0);
+    });
+  }
+  function down(e, el) {
+    if (el !== els[order[0]] || o.still) return;
+    drag = { el, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: e.timeStamp, vx: 0, vy: 0 };
+    el.setPointerCapture(e.pointerId); el.style.transition = 'none'; root.classList.add('held');
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+  function move(e) {
+    if (!drag) return;
+    const dt = Math.max(8, e.timeStamp - drag.t), nx = e.clientX - drag.x, ny = e.clientY - drag.y;
+    drag.vx = (nx - drag.dx) / dt; drag.vy = (ny - drag.dy) / dt; drag.dx = nx; drag.dy = ny; drag.t = e.timeStamp;
+    // the card follows your hand and leans the way it is pulled
+    drag.el.style.transform = `translate(${nx}px, ${ny}px) rotate(${-1.5 + nx * 0.06}deg)`;
+  }
+  function up() {
+    if (!drag) return;
+    const d = drag; drag = null; root.classList.remove('held');
+    ['pointermove', 'pointerup', 'pointercancel'].forEach((ev) => d.el.removeEventListener(ev, ev === 'pointermove' ? move : up));
+    const dist = Math.hypot(d.dx, d.dy), fast = Math.hypot(d.vx, d.vy) > 0.6;
+    if (dist < 6) { toBack(1, 0); return; }               // a click flips to the next card
+    if (dist > 90 || fast) { const n = Math.hypot(d.dx, d.dy) || 1; toBack(d.dx / n, d.dy / n); return; }
+    place();                                                  // not far enough: it settles back on top
+  }
+  // the top card slides out the way it was thrown, then tucks in behind the others
+  function toBack(ux, uy) {
+    const el = els[order[0]];
+    if (reduce) { order.push(order.shift()); place(true); return; }
+    const w = el.offsetWidth;
+    el.style.transition = `transform ${0.28 / o.speed}s cubic-bezier(.3,.6,.4,1)`;
+    el.style.transform = `translate(${ux * w * 0.8}px, ${uy * w * 0.5 - 20}px) rotate(${ux * 14}deg)`;
+    setTimeout(() => {
+      order.push(order.shift());
+      el.style.zIndex = '0';
+      place();
+    }, 280 / o.speed);
+  }
+  function style() {
+    root.style.setProperty('--cd-w', `${o.size}px`);
+    // in a library tile the whole stack shrinks to fit, fan and all
+    if (o.still || o.tile) { const w = root.clientWidth, h = root.clientHeight; root.style.scale = w && h ? String(Math.min(1, w * 0.78 / (o.size + 60), h * 0.78 / (o.size / 1.42 + 90))) : ''; }
+    root.style.setProperty('--cd-blue', o.blue); root.style.setProperty('--cd-red', o.red); root.style.setProperty('--cd-paper', o.paper);
+  }
+  style(); build();
+  const roD = new ResizeObserver(() => { if (o.still || o.tile) style(); }); roD.observe(root);
+  return {
+    set(p) { const rebuild = p.count !== undefined && p.count !== o.count; o = { ...o, ...p }; style(); if (rebuild) build(); else place(true); },
+    replay() { toBack(1, 0); },
+    destroy() { roD.disconnect(); root.remove(); },
+  };
+}
+
+export const cardDeck = {
+  id: 'card-deck', name: 'Pass Card Deck', category: 'Effects', added: '2026-12-14', ratio: '4 / 3', fills: true,
+  desc: 'A loose, fanned stack of printed pass cards. Drag or flick the top card away, or click it, and it slides off and tucks in at the back so the next one comes forward.',
+  about: 'a messy stack of printed membership-style cards lying slightly fanned and turned, each a rounded rectangle with a soft shadow and a grainy printed look: a cream paper Guest Pass with a big dark serif title, a deep blue Curious Explorer card with a cream serif title, a cream Trailblazer card with a large red serif title, and a sky-blue Grand Dispatcher card with a navy serif title. Small sans labels sit at the top, a big number sits bottom left, and a handwritten note sits bottom right. Grab the top card and it follows your hand, leaning the way you pull; throw or click it and it slides out and tucks in behind the others while the rest shuffle forward.',
+  feel: (s) => `${s.count} cards, ${s.size}px wide, fanned ${s.spread}× and shuffling at ${s.speed}× speed.`,
+  css: `.cdeck { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 30px; box-sizing: border-box; touch-action: none; }
+.cd-card { grid-area: 1 / 1; position: relative; width: var(--cd-w); aspect-ratio: 1.42; border-radius: calc(var(--cd-w) * .055); overflow: hidden; cursor: grab; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 2px 3px rgb(0 0 0 / .12), 0 14px 30px rgb(0 0 0 / .16); font-size: calc(var(--cd-w) / 340 * 16px); will-change: transform; }
+.cdeck.held .cd-card.front { cursor: grabbing; }
+.cd-card:not(.front) { cursor: default; }
+.cd-card:focus-visible { outline: 2px solid var(--cd-blue); outline-offset: 3px; }
+/* printed grain over every card */
+.cd-card::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35; mix-blend-mode: multiply;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.cd-paper, .cd-cream { background: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--cd-paper) 92%, white), var(--cd-paper) 60%, color-mix(in srgb, var(--cd-paper) 88%, #8a7f6a)); color: #3b3530; }
+.cd-blue { background: radial-gradient(120% 100% at 70% 10%, color-mix(in srgb, var(--cd-blue) 75%, #5fa8ff), var(--cd-blue) 55%, color-mix(in srgb, var(--cd-blue) 70%, black)); color: #f3ead2; }
+.cd-sky { background: linear-gradient(180deg, #2f8fe0, #7cc3f3 55%, #e8f3f8); color: #0d3f73; }
+.cd-top { position: absolute; left: 0; right: 0; top: 6%; margin: 0; text-align: center; font: 400 .72em/1.25 'Inter', 'Segoe UI', system-ui, sans-serif; opacity: .85; }
+.cd-blue .cd-top, .cd-cream .cd-top { text-align: left; left: 7%; }
+.cd-blue .cd-top { left: auto; right: 8%; text-align: left; }
+.cd-top i { font-style: normal; font-family: 'Segoe Print', 'Comic Sans MS', cursive; font-size: 1.05em; }
+.cd-title { position: absolute; margin: 0; font: 500 3em/1 'Georgia', 'Times New Roman', serif; letter-spacing: -.035em; z-index: 1; }
+.cd-paper .cd-title, .cd-sky .cd-title { inset: 22% 6% auto; display: flex; justify-content: space-between; }
+.cd-paper .cd-title { color: #3b3530; font-size: 3.4em; }
+.cd-sky .cd-title { justify-content: center; gap: .2em; font-size: 2.9em; color: #0d3f73; }
+.cd-blue .cd-title { inset: 16% 7% auto 7%; display: block; color: #f3ead2; font-size: 2.8em; }
+.cd-blue .cd-title span:last-child { position: absolute; top: 2.1em; right: 0; }
+.cd-cream .cd-title { left: 4%; top: 46%; color: var(--cd-red); font-size: 3.9em; letter-spacing: -.05em; }
+.cd-art { position: absolute; left: 50%; bottom: -6%; width: 48%; translate: -50% 0; pointer-events: none; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .25)); z-index: 2; }
+.cd-cream .cd-art { width: 62%; left: 62%; bottom: 14%; rotate: 8deg; opacity: .9; z-index: 0; }
+.cd-orb { position: absolute; left: 48%; top: 36%; width: 30%; aspect-ratio: 1; border-radius: 50%; translate: -50% 0;
+  background: radial-gradient(circle at 35% 30%, #fff8, transparent 40%), radial-gradient(circle at 50% 50%, #f2b35a, #b4532b 70%, #5a2318); box-shadow: 0 10px 20px rgb(0 0 0 / .3); }
+.cd-sky .cd-orb { top: 40%; background: radial-gradient(circle at 35% 30%, #fff, #dfe7ef 45%, #8b9cab); }
+.cd-num { position: absolute; left: 6%; bottom: 7%; margin: 0; display: grid; font: 400 .78em/1.15 'Inter', 'Segoe UI', sans-serif; z-index: 3; }
+.cd-num b { font: 500 1.9em/1 'Georgia', serif; }
+.cd-small { position: absolute; left: 7%; bottom: 7%; margin: 0; font: 400 .72em/1.25 'Georgia', serif; z-index: 3; }
+.cd-cream .cd-small { left: 0; right: 0; text-align: center; bottom: 6%; }
+.cd-note { position: absolute; right: 6%; bottom: 7%; margin: 0; text-align: center; font: 400 .82em/1.15 'Segoe Print', 'Comic Sans MS', cursive; rotate: -8deg; z-index: 3; }`,
+  mount: mountCardDeck,
+  defaults: { size: 300, count: 4, spread: 1, speed: 1, blue: '#1f4fb4', red: '#e8381c', paper: '#e6e1d6' },
+  controls: [
+    ['size', 'Size', 'range', 200, 420, 2, 'px'], ['count', 'Cards', 'range', 2, 4, 1], ['spread', 'Fan', 'range', 0, 2, 0.05, '×'], ['speed', 'Speed', 'range', 0.4, 2.5, 0.05, '×'],
+    ['paper', 'Paper', 'color'], ['blue', 'Blue', 'color'], ['red', 'Red', 'color'],
+  ],
+  props: { size: 'Card width in px.', count: 'How many cards are in the stack.', spread: 'How loosely the stack is fanned.', speed: 'How fast cards slide out and shuffle.', paper: 'The paper card colour.', blue: 'The blue card colour.', red: 'The red title colour.' },
+};
+
+// ---- leather journal: two photos of the same red journal (closed, and lying open), cut out with their soft shadows;
+// drag and the real cover swings open on its spine to the photographed spread ----
+function mountJournal(host, o) {
+  const root = document.createElement('div');
+  root.className = 'jrnl';
+  root.innerHTML = `<div class="jr-scene"><div class="jr-book" role="img" aria-label="A red leather journal. Drag across it, or click it, to open the cover; once open, drag a page to turn it.">
+      <div class="jr-under"></div>
+      <div class="jr-leaf" aria-hidden="true"><div class="jr-lf"></div><div class="jr-lb"></div></div>
+      <div class="jr-cover"><div class="jr-front"></div><div class="jr-inside"></div></div>
+    </div></div>`;
+  host.append(root);
+  const book = root.querySelector('.jr-book');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // p: the cover (0 shut, 1 open); q: the page being turned (0 lying right, 1 turned over to the left)
+  let p = 0, q = 0, drag = null, anim = null, raf = 0, turned = 0;
+  const hue = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(h * 60 + 360) % 360, (mx + mn) / 2, d]; };
+  function style() {
+    root.style.setProperty('--jr-w', `${o.still || o.tile ? Math.min(o.size, (root.clientWidth || o.size) * 0.72, (root.clientHeight || o.size) * 0.9) : o.size}px`);
+    root.style.setProperty('--jr-tilt', `${o.tilt}deg`);
+    root.style.setProperty('--jr-closedImg', `url("${o.closedImage}")`);
+    root.style.setProperty('--jr-openImg', `url("${o.openImage}")`);
+    const [h, l, d] = hue(o.cover), [h0, l0, d0] = hue('#a3241c');
+    root.style.setProperty('--jr-tint', o.cover.toLowerCase() === '#a3241c' ? 'none' : `hue-rotate(${Math.round(h - h0)}deg) saturate(${(Math.max(0.05, d / d0)).toFixed(2)}) brightness(${(l / l0).toFixed(2)})`);
+  }
+  function paint() {
+    root.style.setProperty('--jr-p', Math.max(-0.04, Math.min(1.03, p)).toFixed(4));
+    root.style.setProperty('--jr-q', Math.max(0, Math.min(1, q)).toFixed(4));
+    root.classList.toggle('open', p > 0.5);
+    root.classList.toggle('turning', q > 0.001 && q < 0.999);
+  }
+  // a short eased glide to where it should rest, so it lands cleanly with no slow creep at the end
+  const ease = (t) => 1 - Math.pow(1 - t, 3);
+  function glide(key, to, done) {
+    const from = key === 'p' ? p : q, dur = reduce ? 1 : Math.max(180, Math.abs(to - from) * (key === 'p' ? 620 : 480));
+    anim = { key, from, to, t0: performance.now(), dur, done };
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    raf = 0;
+    if (anim) {
+      const t = Math.min(1, (now - anim.t0) / anim.dur), val = anim.from + (anim.to - anim.from) * ease(t);
+      if (anim.key === 'p') p = val; else q = val;
+      if (t >= 1) { const a = anim; anim = null; a.done?.(); }
+    }
+    paint();
+    if (anim) raf = requestAnimationFrame(frame);
+  }
+  function down(e) {
+    if (anim) return;
+    const r = book.getBoundingClientRect(), onRight = e.clientX > r.left + r.width * 0.487;
+    // with the cover open, the right page turns over; on the left page, dragging right turns one back (or shuts the cover)
+    const mode = p < 0.5 ? 'cover' : onRight ? 'page' : turned > 0 ? 'back' : 'cover';
+    if (mode === 'back') { q = 1; paint(); }
+    drag = { x: e.clientX, mode, start: mode === 'cover' ? p : q, moved: false };
+    book.setPointerCapture(e.pointerId); root.classList.add('held');
+  }
+  function move(e) {
+    if (!drag) return;
+    const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true;
+    const span = book.offsetWidth * (drag.mode === 'cover' ? 0.75 : 0.6);
+    const val = drag.start - dx / span;
+    if (drag.mode === 'cover') p = Math.max(-0.04, Math.min(1.03, val)); else q = Math.max(0, Math.min(1, val));
+    paint();
+  }
+  // once a page lands it becomes the new left page and a fresh one lies on the right
+  const pageDone = (forward) => () => { if (forward) turned++; q = 0; paint(); };
+  function up() {
+    if (!drag) return;
+    const d = drag; drag = null; root.classList.remove('held');
+    if (d.mode === 'cover') {
+      const to = d.moved ? (p > (d.start > 0.5 ? 0.7 : 0.3) ? 1 : 0) : (p > 0.5 ? 0 : 1);
+      glide('p', to, () => { if (to === 0) turned = 0; });
+      return;
+    }
+    if (d.mode === 'page') {
+      if (!d.moved) { glide('q', 1, pageDone(true)); return; }
+      if (q > 0.35) glide('q', 1, pageDone(true)); else glide('q', 0);
+      return;
+    }
+    // turning back
+    if (!d.moved || q < 0.65) glide('q', 0, () => { turned--; paint(); }); else glide('q', 1, () => { q = 0; paint(); });
+  }
+  style(); paint();
+  const roJ = new ResizeObserver(() => { if (o.still || o.tile) style(); }); roJ.observe(root);
+  if (!o.still) { book.addEventListener('pointerdown', down); book.addEventListener('pointermove', move); book.addEventListener('pointerup', up); book.addEventListener('pointercancel', up); }
+  return {
+    set(nv) { o = { ...o, ...nv }; style(); },
+    replay() { glide('p', p > 0.5 ? 0 : 1); },
+    destroy() { cancelAnimationFrame(raf); roJ.disconnect(); root.remove(); },
+  };
+}
+
+export const journal = {
+  id: 'leather-journal', name: 'Leather Journal', category: 'Effects', added: '2026-12-14', ratio: '4 / 3', fills: true,
+  desc: 'A photographed red leather journal seen from above, cut out with its soft shadow and no background. Drag across it, or click it, and the real cover swings open on its spine to a lined spread with ribbon bookmarks; then drag or click the right page to turn it.',
+  about: 'a realistic photo of a closed red leather journal lying flat, seen from above, with a darker leather band along the spine and a thin elastic cord across the top, cut out with its soft natural shadow and no background. Drag across it and the cover lifts and swings over on its spine in 3D, catching shade as it turns, and lands flat to the left, revealing the photographed open spread of cream ruled pages with two mustard ribbon bookmarks; the book slides over so the open spread stays centred. Let go partway and it falls open or shut; a click opens or closes it. The leather colour can be changed.',
+  feel: (s) => `${s.size}px wide open, ${s.cover} leather, tipped back ${s.tilt}°.`,
+  css: `.jrnl { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.jr-scene { perspective: calc(var(--jr-w) * 2.6); }
+/* the box is the open spread; while shut the book slides right so the closed journal sits in the middle */
+.jr-book { position: relative; width: var(--jr-w); aspect-ratio: 1160 / 900; transform-style: preserve-3d; cursor: grab; touch-action: none;
+  transform: rotateX(var(--jr-tilt, 14deg)) translateX(calc((1 - var(--jr-p)) * var(--jr-w) * -.235)); }
+.jrnl.held .jr-book { cursor: grabbing; }
+.jr-under { position: absolute; inset: 0; background: var(--jr-openImg) 0 0 / 100% 100% no-repeat; clip-path: inset(0 0 0 48.7%); filter: var(--jr-tint); }
+/* the cover: the closed photo on the front, the open photo's left half (inside cover and first page) on the back */
+.jr-cover { position: absolute; left: 48.7%; top: 2.2%; width: 47%; height: 79.3%; transform-style: preserve-3d; transform-origin: 0 50%;
+  transform: translateZ(1px) rotateY(calc(var(--jr-p) * -180deg)); }
+.jr-front, .jr-inside { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.jr-front { background: var(--jr-closedImg) 24.4% 27.8% / calc(600 / 518 * 100%) calc(820 / 748 * 100%) no-repeat;
+  filter: var(--jr-tint) brightness(calc(1 - sin(var(--jr-p) * 180deg) * .35)) drop-shadow(calc(var(--jr-p) * -10px) 6px 8px rgb(0 0 0 / calc(.15 + sin(var(--jr-p) * 180deg) * .25))); }
+.jr-leaf { position: absolute; left: 49.4%; top: 3.3%; width: 44%; height: 77%; transform-style: preserve-3d; transform-origin: 0 50%; transform: translateZ(.5px) rotateY(calc(var(--jr-q) * -180deg)); visibility: hidden; filter: var(--jr-tint); }
+.jrnl.turning .jr-leaf, .jrnl.held.open .jr-leaf { visibility: visible; }
+.jr-lf, .jr-lb { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.jr-lf { background: var(--jr-openImg) 88.46% 14.4% / calc(1160 / 510 * 100%) calc(900 / 692 * 100%) no-repeat;
+  box-shadow: calc(var(--jr-q) * -14px) 2px 12px rgb(0 0 0 / calc(sin(var(--jr-q) * 180deg) * .3)); }
+.jr-lf::after, .jr-lb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / calc(sin(var(--jr-q) * 180deg) * .22)), transparent 40%, rgb(255 255 255 / calc(sin(var(--jr-q) * 180deg) * .12))); }
+.jr-lb { transform: rotateY(180deg); background: var(--jr-openImg) 10% 14.4% / calc(1160 / 510 * 100%) calc(900 / 692 * 100%) no-repeat; }
+.jr-inside { transform: rotateY(180deg); background: var(--jr-openImg) 3.25% 10.75% / calc(1160 / 545 * 100%) calc(900 / 714 * 100%) no-repeat;
+  filter: var(--jr-tint) brightness(calc(1 - sin(var(--jr-p) * 180deg) * .3)); }`,
+  mount: mountJournal,
+  local: { closedImage: 'portfolio/media/journal-top-closed.webp', openImage: 'portfolio/media/journal-top-open.webp' },
+  defaults: { closedImage: 'portfolio/media/journal-top-closed.webp', openImage: 'portfolio/media/journal-top-open.webp', size: 330, cover: '#a3241c', tilt: 14 },
+  controls: [
+    ['size', 'Size', 'range', 240, 560, 2, 'px'], ['tilt', 'Tilt', 'range', 0, 40, 1, '°'], ['cover', 'Leather', 'color'],
+    ['closedImage', 'Closed Photo', 'text', 300], ['openImage', 'Open Photo', 'text', 300],
+  ],
+  props: { size: 'The open spread\'s width in px.', tilt: 'How far the book is tipped back.', cover: 'The leather colour.', closedImage: 'The closed-journal photo.', openImage: 'The open-journal photo.' },
+};
+
+export const MEDIA = [refineFrame, flipCard, tearTicket, shredder, gradientAscii, folderFloat, mediaCube, quiltCursor, inkCursor, neonCursor, fringeText, collageGlobe, letterCrumple, pixelBot, dioramaGlobe, glassCube, letterEnvelope, welcomeCard, cardDeck, journal];

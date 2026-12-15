@@ -3,10 +3,11 @@
 // and says how many were found; the menus are the same Claude-style menus the labs use.
 import { COMPONENTS, esc, ic, escapeClose } from './complab.js';
 import { playDitherWave } from './ditherWave.js';
+import { gsap } from './vendor/gsap.js';
 export { playDitherWave };
 
 const CATEGORIES = ['All Components', ...new Set(COMPONENTS.map((c) => c.category))];
-const SORTS = ['Newest', 'A to Z'];
+const SORTS = ['Newest', 'Oldest', 'A to Z'];
 
 // connecting a visitor's own agent to the library's MCP server (/mcp on this site)
 const MCP_NAME = 'jesse-bishop-components';
@@ -140,11 +141,14 @@ export function playDither(el, dir = 'in') {
 
 export function renderBrowse() {
   return `<section class="sec browse" aria-label="Components">
+    <div class="bp-top"><div class="bp-top-slot"></div>
+      <div class="bp-view" role="group" aria-label="Layout"><button type="button" data-view="list" aria-pressed="true" aria-label="List view" title="List view">${ic('view_agenda')}</button><button type="button" data-view="grid" aria-pressed="false" aria-label="Grid view" title="Grid view">${ic('grid_view')}</button></div></div>
     <header class="cx-head bp-head"><h1>Interactive Components</h1>
       <p class="bp-intro">A small library of interactive components you can bend any way you like. Type what you want into a component's prompt box and the AI changes it, from a new look to a whole new behaviour, then fine-tune it with the sliders. Copy the result for your own project when it feels right.</p>
       <p class="bp-count">${COMPONENTS.length} components</p></header>
     <div class="bp-bar">
-      <label class="bp-search">${ic('search')}<input type="search" placeholder="Search…" autocomplete="off" aria-label="Search components" /><button type="button" class="bp-clear close-with-esc" aria-label="Clear search" aria-keyshortcuts="Escape" hidden>${escapeClose}</button></label>
+      <div class="bp-find"><label class="bp-search">${ic('search')}<input type="search" placeholder="Search components" autocomplete="off" aria-label="Search components" aria-keyshortcuts="Control+K" /><kbd class="bp-kbd">Ctrl K</kbd><button type="button" class="bp-clear close-with-esc" aria-label="Clear search" aria-keyshortcuts="Escape" hidden>${escapeClose}</button></label>
+        </div>
       <label class="bp-field"><select data-bp="cat" aria-label="Category">${CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join('')}</select>${ic('expand_more')}</label>
       <label class="bp-field"><select data-bp="sort" aria-label="Sort">${SORTS.map((c) => `<option>${esc(c)}</option>`).join('')}</select>${ic('expand_more')}</label>
     </div>
@@ -158,18 +162,33 @@ export function initBrowse(section, { cardHTML, fill }) {
   const $ = (q) => section.querySelector(q);
   const input = $('.bp-search input'), clear = $('.bp-clear'), grid = $('.bp-grid'), count = $('.bp-count'), empty = $('.bp-empty');
   const cat = $('[data-bp="cat"]'), sort = $('[data-bp="sort"]');
+  const view = $('.bp-view'), slot = $('.bp-top-slot'), catField = cat.closest('.bp-field'), catHome = catField.parentElement, searchField = input.closest('.bp-find'), sortField = sort.closest('.bp-field');
 
   function render() {
     const q = input.value.trim().toLowerCase();
     let list = COMPONENTS.filter((c) => (cat.value === CATEGORIES[0] || c.category === cat.value) && (!q || `${c.name} ${c.category} ${c.desc}`.toLowerCase().includes(q)));
-    list = list.slice().sort(sort.value === 'A to Z' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.added.localeCompare(a.added));
+    list = list.slice().sort(sort.value === 'A to Z' ? (a, b) => a.name.localeCompare(b.name) : sort.value === 'Oldest' ? (a, b) => a.added.localeCompare(b.added) : (a, b) => b.added.localeCompare(a.added));
     clear.hidden = !q;
     const filtered = !!q || cat.value !== CATEGORIES[0];
     count.textContent = filtered ? `${list.length} component${list.length === 1 ? '' : 's'} found` : `${list.length} components`;
     grid.innerHTML = list.map(cardHTML).join('');
+    cards = [...grid.children]; cols = 0;
+    layout();
     empty.hidden = list.length > 0;
     fill(grid);
   }
+  // cards are dealt into columns one by one, left to right, so every sort reads across the rows
+  let cards = [], cols = 0;
+  function layout() {
+    const w = grid.clientWidth, wide = section.classList.contains('is-wide');
+    const n = Math.max(1, wide ? Math.floor((w + 8) / (300 + 8)) : (innerWidth <= 500 ? 1 : 2));
+    if (n === cols) return;
+    cols = n;
+    const lanes = Array.from({ length: n }, () => { const d = document.createElement('div'); d.className = 'bp-col'; return d; });
+    cards.forEach((c, i) => lanes[i % n].append(c));
+    grid.replaceChildren(...lanes);
+  }
+  new ResizeObserver(() => { if (section.isConnected) layout(); }).observe(grid);
   let t;
   input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 80); });
   function clearQuery() { clearTimeout(t); input.value = ''; render(); input.focus(); }
@@ -181,6 +200,52 @@ export function initBrowse(section, { cardHTML, fill }) {
     clearQuery();
   });
   cat.addEventListener('change', render);
+  // grid view: the library fills the screen and a top bar holds the category menu and this toggle
+  function setGrid(on) {
+    section.classList.toggle('is-wide', on);
+    view.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.view === 'grid') === on)));
+    // the search field and category menu move up into the bar, and back again
+    if (on) slot.append(catField, sortField, searchField);
+    else catHome.append(searchField, catField, sortField);
+    try { localStorage.setItem('bp-wide', on ? '1' : ''); } catch {}
+    layout();
+  }
+  // switching views: the old layout fades down, the new one settles in card by card
+  let switching = null;
+  function switchView(on) {
+    if (on === section.classList.contains('is-wide') || switching) return;
+    const parts = [section.querySelector('.bp-top-slot'), $('.bp-bar'), $('.bp-head'), grid];
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setGrid(on); return; }
+    switching = gsap.timeline({ onComplete: () => { switching = null; gsap.set(parts, { clearProps: 'transform,opacity,visibility' }); } })
+      .to(parts, { autoAlpha: 0, y: 6, duration: 0.16, ease: 'power2.in' })
+      .add(() => {
+        setGrid(on);
+        gsap.set(parts, { y: 0 });
+        gsap.set(cards, { autoAlpha: 0, y: 18, scale: 0.98 });
+        gsap.set(parts, { autoAlpha: 1 });
+      })
+      .fromTo(parts.slice(0, 3), { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.32, ease: 'power3.out', clearProps: 'transform' })
+      .to(cards, { autoAlpha: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out', stagger: { each: 0.025, from: 'start' }, clearProps: 'transform,opacity,visibility' }, '<');
+  }
+  view.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) switchView(b.dataset.view === 'grid'); });
+  let saved = false; try { saved = localStorage.getItem('bp-wide') === '1'; } catch {}
+  setGrid(saved);
   sort.addEventListener('change', render);
+  initFind();
   render();
+  // the grid view's top bar shrinks a little once the page is scrolled
+  const onScroll = (e) => { if (!section.isConnected) return; const t = e.target.scrollingElement || e.target; if (t.contains?.(section) || t === document) section.classList.toggle('shrunk', (t.scrollTop || 0) > 8); };
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+
+  // the search grows wider while it's focused or holds a query
+  function initFind() {
+    const sync = () => section.classList.toggle('finding', document.activeElement === input || !!input.value);
+    input.addEventListener('focus', sync);
+    input.addEventListener('blur', sync);
+    input.addEventListener('input', sync);
+    clear.addEventListener('click', () => setTimeout(sync));
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && section.offsetParent) { e.preventDefault(); input.focus(); }
+    });
+  }
 }

@@ -69,7 +69,7 @@ export function kitPreview(def, stage, width) {
   // with dozens of live tiles, each one only runs while it's on (or near) the screen
   let ui = null;
   const io = new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && !ui) ui = mountIn(def, stage, { ...s });
+    if (e.isIntersecting && !ui) ui = mountIn(def, stage, { ...s, tile: true });
     else if (!e.isIntersecting && ui) { ui.destroy(); ui = null; }
   }, { rootMargin: '200px' });
   io.observe(stage);

@@ -30,10 +30,10 @@ export const profile = {
 // Projects with `about` open a project page in a glass panel; the rest open their `url`.
 export const projects = [
   { title: 'Calliper', blurb: 'Capture any product online as a 3D model and blueprint.', icon: 'straighten', tint: ['#ffffff', '#111111'], place: 'caliper', logo: 'portfolio/caliper-stroke.png', video: 'portfolio/calliper-hover.mp4', github: 'https://github.com/jesbishop/calliper',
-    role: 'Founder', years: '2025 – now', location: 'Remote', url: '/calliper',
+    role: 'Founder', status: 'Coming soon', years: '2025 – now', location: 'Remote', url: '/calliper',
     about: ['Calliper captures any product online as a 3D model — paste a product page or upload photos, confirm measurements, and generate a GLB you can orbit in studio view.'] },
   { title: 'Scobe', blurb: 'Code, design system, and live browsers together on one canvas.', icon: 'shield', tint: ['#7fb2d6', '#3a3a7a'], logo: 'portfolio/scobe-stroke.png', image: 'portfolio/scobe-logo.png', wordmark: 'portfolio/scobe-wordmark.webp', github: 'https://github.com/jesbishop',
-    role: 'Founder', years: '2026 – now', location: 'Remote', url: '',
+    role: 'Founder', status: 'Coming soon', years: '2026 – now', location: 'Remote', url: '',
     about: ['Add a few sentences about Scobe: what it is, who it is for, and the problem it solves.', 'Then a paragraph on your role, the biggest decisions you made, and what you learned.'] },
 ];
 

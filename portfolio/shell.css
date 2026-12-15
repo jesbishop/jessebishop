@@ -1922,6 +1922,7 @@ html, body, button, input, select, textarea, option { font-family: var(--font-sa
 /* the robot in the rail: on hover it turns its head toward the page and goes teal */
 .rail-btn .bot { transition: color .2s steps(2, end); }
 .rail-btn:hover .bot, .rail-btn:focus-visible .bot { color: #14b8a6; }
+:root[data-theme="dark"] .rail-btn:hover .bot, :root[data-theme="dark"] .rail-btn:focus-visible .bot, :root[data-skin] .rail-btn:hover .bot, :root[data-skin] .rail-btn:focus-visible .bot { color: var(--s-fg); }
 .rail-btn:hover .bot path:last-child, .rail-btn:focus-visible .bot path:last-child { animation: rail-bot-look 1.6s steps(1, end) infinite; }
 @keyframes rail-bot-look { 0%, 100% { transform: translateX(0); } 15%, 45% { transform: translateX(-1px); } 55%, 85% { transform: translateX(1px); } }
 @media (prefers-reduced-motion: reduce) { .rail-btn:hover .bot path:last-child { animation: none; } }
@@ -1984,7 +1985,7 @@ html, body, button, input, select, textarea, option { font-family: var(--font-sa
 :root[data-skin="phosphor"]  { --s-bg: #0a0d0a; --s-fg: #c3cdbf; --s-accent: #7fd98a; }
 :root[data-skin="amber"]     { --s-bg: #170c06; --s-fg: #dcc5ad; --s-accent: #ff8a3d; }
 :root[data-skin="handheld"]  { --s-bg: #161c13; --s-fg: #c4cfa1; --s-accent: #9bbc0f; }
-:root[data-skin="dos"]       { --s-bg: #0c1228; --s-fg: #c5cbe0; --s-accent: #63e6e2; }
+:root[data-skin="dos"]       { --s-bg: #0c1228; --s-fg: #c5cbe0; --s-accent: #ffffff; }
 :root[data-skin="lilac"]     { --s-bg: #17132b; --s-fg: #d2cbea; --s-accent: #b18cff; }
 :root[data-skin="spectrum"]  { --s-bg: #000000; --s-fg: #dedede; --s-accent: #ff4fe5; }
 :root[data-skin="spectrum"] #rail { box-shadow: inset -1px 0 0 #ff4fe5; }
@@ -2179,3 +2180,111 @@ button.close-with-esc:is(:hover, :focus-visible) { border-color: transparent; }
 
 /* Light: a soft light tan paper with warm brown-black ink */
 :root[data-skin="tan"] { --s-bg: #f6f0e4; --s-fg: #2b261f; --s-accent: #a0703a; }
+
+/* Components: list / grid toggle; in grid view a sticky top bar holds the category menu and the toggle */
+.browse { position: relative; }
+.bp-top { position: absolute; top: -52px; left: 0; right: 0; height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; z-index: 3; pointer-events: none; }
+.bp-top > * { pointer-events: auto; }
+.bp-top-slot { display: flex; gap: 8px; align-items: center; }
+.bp-top-slot .bp-field, .bp-top-slot .bp-search { height: 36px; }
+.bp-top-slot .bp-field { min-width: 190px; }
+.bp-top-slot .bp-search { width: 280px; flex: none; }
+.bp-view { position: fixed; top: 9px; right: 40px; z-index: 30; display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--s-bg-2); }
+.bp-view button { display: grid; place-items: center; width: 32px; height: 28px; border: 0; padding: 0; border-radius: 8px; background: transparent; color: var(--s-muted); cursor: pointer; }
+.bp-view button:hover { color: var(--s-fg); }
+.bp-view button[aria-pressed="true"] { background: var(--s-hover); color: var(--s-fg); }
+.bp-view .msr { font-size: 18px; }
+.page-col:has(> .browse.is-wide) { max-width: none; padding-inline: 32px; padding-top: 52px; }
+.browse.is-wide .bp-top { position: sticky; top: 0; margin: -52px -32px 0; padding: 0 140px 0 32px; justify-content: flex-start; background: var(--s-bg); border: 0; box-shadow: none; }
+.browse.is-wide .bp-grid.comp-grid { columns: 300px; }
+.browse.is-wide .bp-intro { max-width: 70ch; }
+/* list view: just the toggle, pinned top right where the grid-view bar puts it too */
+.browse:not(.is-wide) .bp-top { height: 0; }
+.browse:not(.is-wide) .bp-top-slot { display: none; }
+/* the reveal animation must not leave a transform behind, or the pinned toggle would follow the column */
+body.revealing #fullpage .sec.browse, .sec.browse { animation-fill-mode: backwards !important; }
+
+/* Components search: a pill that opens wide; its panel is styled like the site search popup */
+.browse .bp-search, .browse .bp-field { border-radius: 999px; background: var(--s-bg-2); box-shadow: none; }
+.browse .bp-search:focus-within, .browse .bp-field:focus-within { box-shadow: none; }
+:root[data-theme="dark"] .browse .bp-search:focus-within { background: color-mix(in srgb, var(--s-fg) 9%, var(--s-bg-2)); }
+.browse .bp-field { padding-left: 16px; }
+.bp-find { position: relative; flex: 1 1 170px; display: flex; flex-direction: column; }
+.bp-find .bp-search { flex: none; width: 100%; box-sizing: border-box; }
+.bp-kbd { flex: none; font: 500 11px var(--font-body); color: var(--s-faint); padding: 0 4px; }
+.browse.finding .bp-kbd, .bp-search:has(input:not(:placeholder-shown)) .bp-kbd { display: none; }
+.bp-panel { --search-surface: var(--s-bg-2); position: absolute; left: 0; right: 0; top: calc(100% + 16px); z-index: 2;
+  max-height: min(420px, calc(100dvh - 120px)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 4px 12px 8px 14px; border: 1px solid var(--s-line); border-radius: 18px; background: var(--search-surface); color: var(--s-fg);
+  box-shadow: 0 18px 64px rgb(0 0 0 / .19); font-family: var(--font-body); transform-origin: 50% 0; animation: bp-panel-in .28s var(--s-ease); }
+.bp-panel[hidden] { display: none; }
+@keyframes bp-panel-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.bp-psec[hidden] { display: none; }
+.bp-psec h3 { display: flex; align-items: center; justify-content: space-between; }
+.bp-psec h3 button { border: 0; background: none; padding: 0; font: 400 12px var(--font-display); color: var(--s-muted); cursor: pointer; }
+.bp-psec h3 button:hover { color: var(--s-fg); }
+.bp-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px 0 8px; }
+.bp-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--s-fg); font: 13px var(--font-body); cursor: pointer; box-shadow: inset 0 0 0 1px var(--s-line); }
+.bp-chip:hover { background: color-mix(in srgb, var(--s-fg) 6%, var(--search-surface)); }
+.bp-chip .msr { font-size: 15px; color: var(--s-muted); }
+.bp-chip small { font-size: 11.5px; color: var(--s-faint); }
+.bp-tiles { margin: 0 0 4px; }
+.bp-thumb { position: relative; overflow: hidden; pointer-events: none; }
+.bp-thumb > :not(.msr) { position: absolute; inset: 0; scale: .2; }
+.bp-thumb:has(> :not(.msr)) > .msr { display: none; }
+/* in the grid view bar: menus on the left, the search pill in the very middle, opening wide on focus */
+.browse.is-wide .bp-top-slot { flex: 1; }
+.browse.is-wide .bp-top-slot .bp-find { position: absolute; left: 50%; top: 8px; width: 260px; translate: -50% 0; transition: width .38s var(--s-ease); }
+.browse.is-wide.finding .bp-top-slot .bp-find { width: max(260px, min(560px, calc(100% - 640px))); }
+.browse.is-wide .bp-top-slot .bp-field { min-width: 0; }
+/* the search grows and lightens while it's open; grid view drops the page title and intro */
+.browse .bp-find .bp-search { transition: height .3s var(--s-ease), background .25s, font-size .3s; }
+.browse.is-wide .bp-top-slot .bp-find { transition: width .38s var(--s-ease), top .3s var(--s-ease); }
+.browse.is-wide .bp-head { display: none; }
+.browse.is-wide .bp-bar { margin-top: 12px; }
+/* the bookshelf sits in the same column width as the home page */
+.shelf-stage { right: 0; width: min(688px, calc(100vw - var(--rail-w) - var(--open-pane-width, 0px))); margin-inline: auto; }
+/* while a component flies in from its card, its preview box stays empty and then fades in */
+.cl-preview-frame, .cl-stage { transition: background-color .3s, border-color .3s, box-shadow .3s; }
+.comp-arriving .cl-preview-frame, .comp-arriving .cl-stage { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; transition: none; }
+/* back buttons: just an arrow in a circle */
+a.cx-back { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; gap: 0; border-radius: 50%; font-size: 0; }
+a.cx-back .msr { font-size: 18px; margin: 0; }
+
+/* list view: the layout switch sits a little lower; switching to grid glides it up into the top bar */
+.bp-view { transition: top .35s var(--s-ease); }
+.browse:not(.is-wide) .bp-view { top: 17px; }
+
+/* grid view: the top bar starts taller and eases down to its compact height once you scroll */
+.browse { --bp-h: 68px; }
+.browse.shrunk { --bp-h: 52px; }
+.page-col:has(> .browse.is-wide) { padding-top: 68px; }
+.browse.is-wide .bp-top { height: var(--bp-h); margin-top: -68px; transition: height .35s var(--s-ease); }
+.browse.is-wide .bp-top-slot .bp-find { top: calc((var(--bp-h) - 36px) / 2); }
+.browse.is-wide.shrunk .bp-top-slot .bp-find, .browse.is-wide .bp-top-slot .bp-find { transition: width .38s var(--s-ease), top .35s var(--s-ease); }
+.browse.is-wide .bp-view { top: calc((var(--bp-h) - 34px) / 2); }
+
+/* the components page deals cards into columns left to right, so sorting reads across */
+.bp-grid.comp-grid { display: flex; align-items: flex-start; gap: 8px; columns: auto; }
+.browse.is-wide .bp-grid.comp-grid { columns: auto; }
+.bp-col { flex: 1 1 0; min-width: 0; }
+
+/* the colour picker's format menu matches the site's other dropdowns: soft filled field, no hard outline */
+.cpick-fmt { height: 30px; display: flex; align-items: center; border-radius: 9px; background: var(--s-bg-2); box-shadow: inset 0 0 0 1px var(--s-line); transition: background .15s, box-shadow .15s; }
+.cpick-fmt:hover { background: var(--s-hover); }
+.cpick-fmt:focus-within { box-shadow: inset 0 0 0 1px var(--s-muted); }
+.cpick-fmt select { height: 100%; border: 0; border-radius: 9px; background: transparent; padding: 0 26px 0 10px; outline: none; box-shadow: none; font: 500 13px var(--font-body); color: var(--s-fg); cursor: pointer; }
+.cpick-fmt select:focus, .cpick-fmt select:focus-visible { outline: none; }
+.cpick-fmt::after { right: 11px; width: 6px; height: 6px; border-color: var(--s-fg); }
+
+/* fringe text: on its own page the typing box is always showing, not only once focused */
+#fullpage .fur-type input { background: rgb(127 127 127 / .22); color: inherit; backdrop-filter: blur(6px); }
+#fullpage .fur-type input::placeholder { color: rgb(127 127 127 / .8); }
+
+/* no dictation in the chats: the mic button is taken out of every composer */
+.voice-pill { display: none !important; }
+
+/* search: book results show the book's own cover instead of an icon */
+.search-cover { display: grid !important; place-items: center; padding: 0; box-sizing: border-box; overflow: hidden; }
+.search-cover img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 1.5px; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+.search-group .logo.search-cover img { position: static; inset: auto; width: auto !important; height: auto !important; max-width: 26px !important; max-height: 27px !important; }
