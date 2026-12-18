@@ -1,6 +1,6 @@
 import { chatReply } from '../chatgen.mjs';
 
-// POST /api/chat {messages: [{role: 'user' | 'assistant', text}]}: the portfolio's "Ask my AI" chat
+// POST /api/chat {messages: [{role: 'user' | 'assistant', text}]}: the portfolio's "jesseGPT" chat
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');

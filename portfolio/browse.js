@@ -143,8 +143,8 @@ export function renderBrowse() {
   return `<section class="sec browse" aria-label="Components">
     <div class="bp-top"><div class="bp-top-slot"></div>
       <div class="bp-view" role="group" aria-label="Layout"><button type="button" data-view="list" aria-pressed="true" aria-label="List view" title="List view">${ic('view_agenda')}</button><button type="button" data-view="grid" aria-pressed="false" aria-label="Grid view" title="Grid view">${ic('grid_view')}</button></div></div>
-    <header class="cx-head bp-head"><h1>Interactive Components</h1>
-      <p class="bp-intro">A small library of interactive components you can bend any way you like. Type what you want into a component's prompt box and the AI changes it, from a new look to a whole new behaviour, then fine-tune it with the sliders. Copy the result for your own project when it feels right.</p>
+    <header class="cx-head bp-head"><h1>React Components</h1>
+      <p class="bp-intro">A small library of React components you can bend any way you like. Type what you want into a component's prompt box and the AI changes it, from a new look to a whole new behaviour, then fine-tune it with the sliders. Copy the result for your own project when it feels right.</p>
       <p class="bp-count">${COMPONENTS.length} components</p></header>
     <div class="bp-bar">
       <div class="bp-find"><label class="bp-search">${ic('search')}<input type="search" placeholder="Search components" autocomplete="off" aria-label="Search components" aria-keyshortcuts="Control+K" /><kbd class="bp-kbd">Ctrl K</kbd><button type="button" class="bp-clear close-with-esc" aria-label="Clear search" aria-keyshortcuts="Escape" hidden>${escapeClose}</button></label>
@@ -215,6 +215,8 @@ export function initBrowse(section, { cardHTML, fill }) {
   function switchView(on) {
     if (on === section.classList.contains('is-wide') || switching) return;
     const parts = [section.querySelector('.bp-top-slot'), $('.bp-bar'), $('.bp-head'), grid];
+    // the switch answers at once; the page catches up behind it
+    view.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.view === 'grid') === on)));
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setGrid(on); return; }
     switching = gsap.timeline({ onComplete: () => { switching = null; gsap.set(parts, { clearProps: 'transform,opacity,visibility' }); } })
       .to(parts, { autoAlpha: 0, y: 6, duration: 0.16, ease: 'power2.in' })
@@ -228,7 +230,7 @@ export function initBrowse(section, { cardHTML, fill }) {
       .to(cards, { autoAlpha: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out', stagger: { each: 0.025, from: 'start' }, clearProps: 'transform,opacity,visibility' }, '<');
   }
   view.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) switchView(b.dataset.view === 'grid'); });
-  let saved = false; try { saved = localStorage.getItem('bp-wide') === '1'; } catch {}
+  let saved = /[?&]view=grid\b/.test(location.search); try { saved = saved || localStorage.getItem('bp-wide') === '1'; } catch {}
   setGrid(saved);
   sort.addEventListener('change', render);
   initFind();

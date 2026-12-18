@@ -492,7 +492,7 @@ button.close-with-esc:is(:hover, :focus-visible) {
 .pp-facts div:last-child { border-bottom: 1px solid var(--s-line); }
 .pp-facts dt { color: var(--s-muted); }
 .pp-facts dd { margin: 0; }
-.pp-about p { font-size: 15px; line-height: 1.65; margin: 0 0 16px; color: var(--s-fg); }
+.pp-about p { font-size: 15px; line-height: 1.65; margin: 0 0 16px; color: var(--s-muted); }
 
 /* the picture at the top of a project page (and its panel), above the text */
 .pp-hero {
@@ -1057,7 +1057,7 @@ html.pop-open-comp #fullpage { --open-pane-width: var(--comp-chat-width); }
   color: var(--s-muted); font: 600 12.5px var(--font-body); text-decoration: none;
 }
 .home-components-all .msr { font-size: 16px; }
-.home-components-all:hover { text-decoration: underline; text-underline-offset: 3px; }
+.home-components-all:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .home-components-all:focus-visible { outline: 2px solid var(--s-accent); outline-offset: 3px; }
 .home .home-component-card.comp-card {
   --preview-surface: #fff;
@@ -2253,7 +2253,7 @@ a.cx-back .msr { font-size: 18px; margin: 0; }
 
 /* list view: the layout switch sits a little lower; switching to grid glides it up into the top bar */
 .bp-view { transition: top .35s var(--s-ease); }
-.browse:not(.is-wide) .bp-view { top: 17px; }
+.browse:not(.is-wide) .bp-view { top: 21px; }
 
 /* grid view: the top bar starts taller and eases down to its compact height once you scroll */
 .browse { --bp-h: 68px; }
@@ -2262,7 +2262,7 @@ a.cx-back .msr { font-size: 18px; margin: 0; }
 .browse.is-wide .bp-top { height: var(--bp-h); margin-top: -68px; transition: height .35s var(--s-ease); }
 .browse.is-wide .bp-top-slot .bp-find { top: calc((var(--bp-h) - 36px) / 2); }
 .browse.is-wide.shrunk .bp-top-slot .bp-find, .browse.is-wide .bp-top-slot .bp-find { transition: width .38s var(--s-ease), top .35s var(--s-ease); }
-.browse.is-wide .bp-view { top: calc((var(--bp-h) - 34px) / 2); }
+.browse.is-wide .bp-view { top: calc((var(--bp-h) - 26px) / 2); }
 
 /* the components page deals cards into columns left to right, so sorting reads across */
 .bp-grid.comp-grid { display: flex; align-items: flex-start; gap: 8px; columns: auto; }
@@ -2289,6 +2289,210 @@ a.cx-back .msr { font-size: 18px; margin: 0; }
 .search-cover img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 1.5px; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
 .search-group .logo.search-cover img { position: static; inset: auto; width: auto !important; height: auto !important; max-width: 26px !important; max-height: 27px !important; }
 
-/* links inside Ask my AI replies (email, X, etc.) */
+/* links inside jesseGPT replies (email, X, etc.) */
 .msg .chat-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); word-break: break-all; }
 .msg .chat-link:hover { text-decoration-color: currentColor; }
+
+/* jesseGPT: the AI's replies are plain text on the panel, not bubbles (your own messages stay in bubbles) */
+#chat-log .msg.ai { max-width: 100%; }
+#chat-log .msg.ai p { background: none; border: 0; padding: 2px 0 0; font-size: 14px; line-height: 1.55; }
+
+/* the sidebar's right edge: a visible hairline in every theme */
+#rail, :root:not([data-theme="dark"]) #rail { border-right: 1px solid color-mix(in srgb, var(--s-fg) 14%, var(--s-bg)); }
+.home-components-all, .home-components-all:hover, .home-components-all .msr, .home-components-all:hover .msr { text-decoration: none !important; }
+.home-components-all:hover span { text-decoration: underline !important; text-underline-offset: 3px; }
+
+/* "View all" hover: the live library page, drawn at desktop size and scaled down into the card */
+.hc-pic.hc-live { background: var(--s-bg); }
+.hc-pic .hc-page { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--s-bg); }
+
+/* the "View all" hover preview: everything is already in place, nothing animates in */
+.preview-frame #fullpage *, .preview-frame #fullpage, .preview-frame #rail, .preview-frame .page-col { animation: none !important; transition: none !important; }
+/* the "View all" hover preview shows just the library page, no sidebar */
+.preview-frame #rail { display: none !important; }
+.preview-frame, .preview-frame body { --rail-w: 0px !important; }
+
+/* the component library's page title in the pixel font */
+.browse .bp-head h1 { font-family: var(--font-pixel); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 24px; line-height: 1.2; }
+
+/* list/grid switch: a thin stroke around the switch and around the selected option */
+.bp-view { box-shadow: inset 0 0 0 1px var(--s-line); }
+.bp-view button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s-fg) 16%, transparent); }
+
+/* smaller list/grid switch, with the selected box sliding between the two options */
+.bp-view { position: fixed; padding: 2px; gap: 2px; border-radius: 9px; }
+.bp-view button { position: relative; z-index: 1; width: 26px; height: 22px; border-radius: 7px; transition: color .25s ease; }
+.bp-view .msr { font-size: 15px; }
+.bp-view button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.bp-view::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 26px; height: 22px; border-radius: 7px;
+  background: var(--s-hover); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s-fg) 16%, transparent);
+  transition: translate .32s cubic-bezier(.22, 1, .36, 1);
+}
+.bp-view:has([data-view="grid"][aria-pressed="true"])::before { translate: 28px 0; }
+@media (prefers-reduced-motion: reduce) { .bp-view::before, .bp-view button { transition: none; } }
+
+/* list/grid switch: a touch bigger, between the original and the compact size */
+.bp-view button, .bp-view::before { width: 29px; height: 25px; }
+.bp-view .msr { font-size: 16px; }
+.bp-view:has([data-view="grid"][aria-pressed="true"])::before { translate: 31px 0; }
+.browse:not(.is-wide) .bp-view { top: 19px; }
+.browse.is-wide .bp-view { top: calc((var(--bp-h) - 29px) / 2); }
+
+/* white list/grid switch: white track, soft grey selected box, dark icons */
+.bp-view { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+.bp-view button { color: rgba(0, 0, 0, .45); }
+.bp-view button:hover, .bp-view button[aria-pressed="true"] { color: #111; }
+.bp-view::before { background: #ededed; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+
+/* dark mode: a navy switch instead of white */
+[data-theme="dark"] .bp-view { background: var(--s-bg-2); box-shadow: inset 0 0 0 1px rgba(197, 203, 224, .14); }
+[data-theme="dark"] .bp-view button { color: rgba(197, 203, 224, .55); }
+[data-theme="dark"] .bp-view button:hover, [data-theme="dark"] .bp-view button[aria-pressed="true"] { color: #fff; }
+[data-theme="dark"] .bp-view::before { background: var(--s-hover); box-shadow: inset 0 0 0 1px rgba(197, 203, 224, .2); }
+
+/* the selected box: no stroke, the same grey as the selected button in the rail */
+.bp-view::before, [data-theme="dark"] .bp-view::before { box-shadow: none; background: var(--s-hover); }
+
+/* the component page's back button: the rail's selected grey */
+a.cx-back[data-component], a.cx-back[data-bookshelf-back] { background: var(--s-hover); }
+a.cx-back[data-component]:hover, a.cx-back[data-bookshelf-back]:hover { background: color-mix(in srgb, var(--s-fg) 10%, var(--s-hover)); }
+
+/* light mode: a lighter stroke beside the rail */
+:root:not([data-theme="dark"]) #rail { border-right-color: color-mix(in srgb, var(--s-fg) 4%, var(--s-bg)); }
+
+/* search results below the fold aren't drawn until they're scrolled near, so the panel opens smoothly */
+#search-results .search-group { content-visibility: auto; contain-intrinsic-size: auto 400px; }
+/* each group reaches 8px past the content on both sides, so the rounded hover background isn't clipped */
+#search-results .search-group { margin-inline: -8px; padding-inline: 8px; }
+
+/* search backdrop fades by itself; the panel is promoted to its own layer while it moves */
+.search-dialog::backdrop { background: rgb(0 0 0 / 0); transition: background .3s ease; }
+.search-dialog.dim::backdrop { background: rgb(0 0 0 / .24); }
+.search-dialog[open] { will-change: transform, opacity; }
+
+/* a component preview fades in once it's built, instead of popping */
+.comp-card[data-filled] .cc-stage > * { animation: cc-fill-in .35s ease both; }
+@keyframes cc-fill-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .comp-card[data-filled] .cc-stage > * { animation: none; } }
+
+/* search: a little wider, with slightly larger category headings */
+.search-dialog { width: min(600px, calc(100% - 32px)); }
+.search-group h3 { font-size: 14px; }
+
+/* centre the search panel on the content area (right of the rail), not the whole window */
+.search-dialog { inset: 0 0 0 var(--rail-w, 0px); width: min(600px, calc(100% - var(--rail-w, 0px) - 32px)); }
+
+/* bookshelf group headings: Now Reading, Finished, On my Shelf */
+.shelf-stage { position: fixed; }
+.shelf-label {
+  position: absolute; margin: 0; z-index: 2; pointer-events: none; white-space: nowrap;
+  font: 400 14px/1.2 var(--font-display); letter-spacing: 0; color: var(--s-muted);
+  animation: shelf-label-in .6s var(--d, 0s) cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes shelf-label-in { from { opacity: 0; transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) { .shelf-label { animation: none; } }
+
+
+/* homepage bookshelf: smaller books in the page flow, below the components */
+.home-shelf { margin-top: 8px; }
+.home-shelf-stage { position: relative; overflow: visible; margin-inline: 0; }
+.home-shelf-stage .shelf-canvas { display: block; }
+
+/* the homepage shelf's canvas reaches 100px past the column on both sides, so hovered books aren't clipped */
+.home-shelf-stage { overflow: hidden !important; } /* no sideways scrollbar; the canvas itself reaches past the column */
+
+/* homepage section headers all match "React components" */
+.home .sec-head h2, .home .home-gallery h2 { font-size: 18px; }
+/* the homepage shelf appears as-is, no entrance animation */
+.home-shelf .shelf-label { animation: none; }
+
+/* the chat's name keeps its own casing: jesseGPT */
+#chat-title { text-transform: none; font-family: var(--font-body); font-weight: 600; letter-spacing: 0; }
+
+/* project page: the date sits at the far right of the button row */
+.pp-actions .pp-date { margin-left: auto; align-self: center; color: var(--s-muted, #a1a1aa); font-size: 14px; white-space: nowrap; }
+
+/* project hero video: play/pause and enlarge, bottom right, shown on hover */
+.pp-video-controls {
+  position: absolute; right: 12px; bottom: 12px; z-index: 2; display: flex; gap: 6px;
+  opacity: 0; transform: translateY(4px); transition: opacity .2s var(--s-ease), transform .2s var(--s-ease);
+}
+.pp-hero-media:hover .pp-video-controls, .pp-hero-media:focus-within .pp-video-controls,
+.pp-video-stage:hover .pp-video-controls, .pp-video-stage:focus-within .pp-video-controls { opacity: 1; transform: none; }
+.pp-video-btn {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px;
+  background: rgba(10, 12, 20, .62); color: #fff; cursor: pointer;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: background .15s, transform .15s;
+}
+.pp-video-btn:hover { background: rgba(10, 12, 20, .82); transform: scale(1.06); }
+.pp-video-btn .msr { font-size: 19px; }
+/* the enlarged view: the same video lifted out of the page over a dimmed backdrop */
+.pp-video-backdrop { position: fixed; inset: 0; z-index: 200; background: rgba(4, 6, 12, .72); cursor: zoom-out; }
+.pp-video-stage {
+  position: fixed; z-index: 201; overflow: hidden; border-radius: 16px; background: #000;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .5); will-change: left, top, width, height;
+}
+.pp-video-stage video { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 1; }
+.pp-video-stage .pp-video-controls { right: 16px; bottom: 16px; }
+.pp-hero-media.is-lifted .pp-video-controls { opacity: 0 !important; pointer-events: none; }
+video::-webkit-media-controls-picture-in-picture-button { display: none !important; }
+
+/* project write-up: headed sections */
+.pp-story h3 { font: 400 18px/1.3 var(--font-display); margin: 40px 0 12px; color: var(--s-fg); }
+:root[data-theme="dark"] .pp-story h3 { color: #fff; }
+.pp-story p { font-size: 15px; line-height: 1.65; margin: 0 0 16px; color: var(--s-muted); }
+
+/* a loose pile of clips; hovering one lifts it and shows its caption in the right margin */
+.pp-collage { position: relative; height: clamp(220px, 50vw, 300px); margin: 32px 0 40px; }
+.pp-clip {
+  position: absolute; margin: 0; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; cursor: pointer;
+  background: #000; box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 10px 26px rgba(0,0,0,.28), 0 0 0 1px rgba(255,255,255,.06);
+  transition: transform .45s cubic-bezier(.22, 1, .36, 1), box-shadow .45s cubic-bezier(.22, 1, .36, 1);
+  outline: none;
+}
+.pp-clip video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pp-clip-1 { left: 0;   top: 0;    width: 38%; transform: rotate(-1.2deg); z-index: 2; }
+.pp-clip-2 { left: 39%; top: 18px; width: 27%; transform: rotate(1.6deg);  z-index: 1; }
+.pp-clip-3 { left: 64%; top: 34px; width: 36%; transform: rotate(2.4deg);  z-index: 3; }
+.pp-clip-4 { left: 27%; top: 46%;  width: 38%; transform: rotate(-2deg);   z-index: 4; }
+.pp-clip.is-up {
+  z-index: 10; transform: rotate(0deg) scale(1.08);
+  box-shadow: 0 2px 4px rgba(0,0,0,.25), 0 24px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.1);
+}
+.pp-clip:focus-visible { box-shadow: 0 0 0 2px var(--s-fg), 0 24px 50px rgba(0,0,0,.45); }
+.pp-collage-caption {
+  position: absolute; left: calc(100% + 40px); width: 220px; margin: 0;
+  font-size: 13px; line-height: 1.5; color: var(--s-fg);
+  opacity: 0; transform: translate(-6px, -50%); pointer-events: none;
+  transition: opacity .25s var(--s-ease), transform .35s cubic-bezier(.22, 1, .36, 1), top .35s cubic-bezier(.22, 1, .36, 1);
+}
+.pp-collage-caption.on { opacity: 1; transform: translate(0, -50%); }
+/* no room in the margin: the caption sits under the pile instead */
+@media (max-width: 1180px) {
+  .pp-collage-caption { left: 0; right: 0; width: auto; top: auto !important; bottom: -34px; transform: translateY(4px); text-align: center; }
+  .pp-collage-caption.on { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pp-clip, .pp-collage-caption { transition: none; } }
+/* light mode: the project page's body text in a softer, lighter grey */
+:root:not([data-theme="dark"]) .pp-about p, :root:not([data-theme="dark"]) .pp-story p { color: #ababb3; }
+/* the clip pile: no drop shadows, just a hairline edge */
+.pp-clip, .pp-clip.is-up { box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+:root:not([data-theme="dark"]) .pp-clip, :root:not([data-theme="dark"]) .pp-clip.is-up { box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.pp-clip:focus-visible { box-shadow: 0 0 0 2px var(--s-fg); }
+/* a clip that's been lifted into the large view leaves an empty slot behind */
+.pp-clip.is-lifted { visibility: hidden; }
+
+/* optical balance: icon glyphs carry built-in side space, so a pill with an icon at one end looked
+   padded more on that side. Pull the icon toward the edge by that space. */
+.pill > .msr:first-child:not(.gh-go), .cl-btn > .msr:first-child, .cl-tab > .msr:first-child { margin-left: -2px; }
+.go-pill:hover .gh-go, .go-pill:focus-visible .gh-go { margin-right: -3px; }
+/* project type · platform · year, under the title */
+.pp-meta { margin: -8px 0 20px; font-size: 14px; color: var(--s-muted); }
+/* pile height is set to fit its clips in JS; keep the gap to the text below tight */
+.pp-collage { margin: 28px 0 24px; }
+.pp-collage + h3 { margin-top: 28px; }
+/* the fourth clip's offset follows the pile's width (margin % is width-based), not its height */
+.pp-clip-4 { top: 0; margin-top: 19%; }
+

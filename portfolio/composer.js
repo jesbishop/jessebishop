@@ -109,7 +109,7 @@ export function initSidebarComposer(form, { components, recent, preview, onSubmi
       + menuRow('code', 'code', 'Paste code')
       + '<hr>'
       + menuRow('recent', 'history', 'Recent components', ic('chevron_right'))
-      + menuRow('library', 'widgets', 'Interactive components', ic('chevron_right'))
+      + menuRow('library', 'widgets', 'React components', ic('chevron_right'))
       + menuRow('build', 'add_box', 'Build a component');
     menu.hidden = false;
     plus.setAttribute('aria-expanded', 'true');
@@ -154,7 +154,7 @@ export function initSidebarComposer(form, { components, recent, preview, onSubmi
     trigger.setAttribute('aria-expanded', 'true');
     const action = trigger.dataset.context;
     const list = action === 'recent' ? recent() : components;
-    const label = action === 'recent' ? 'Recent components' : 'Interactive components';
+    const label = action === 'recent' ? 'Recent components' : 'React components';
     picker.setAttribute('aria-label', label);
     picker.innerHTML = `<div class="composer-picker-head"><b>${label}</b>
       <button type="button" class="close-with-esc" data-close-picker aria-label="Close component picker" aria-keyshortcuts="Escape">${escapeClose}</button></div>

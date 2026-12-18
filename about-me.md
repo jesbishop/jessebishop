@@ -1,6 +1,6 @@
 # About Jesse: what the portfolio's AI knows
 
-The "Ask my AI" chat on the portfolio answers visitors' questions using only this file.
+The "jesseGPT" chat on the portfolio answers visitors' questions using only this file.
 Edit it any time. Locally the change applies on the next message; on the live site, after you push.
 
 How to fill it in:
@@ -29,7 +29,7 @@ How to fill it in:
   orbit in a studio view.
 - **Scobe** (Founder, 2026 to now, remote, coming soon): code, design system and live browsers
   together on one canvas.
-- **Interactive Components library** (this site): 50+ interactive components that visitors can reshape
+- **React Components library** (this site): 50+ interactive components that visitors can reshape
   by typing what they want into a prompt box; the AI changes the component and adds sliders to
   fine-tune it, and the result can be copied into your own project.
 
@@ -37,10 +37,10 @@ How to fill it in:
 The User Illusion (Tor Nørretranders), The Design of Everyday Things (Don Norman), Democracy for
 Realists (Achen & Bartels), Lincoln (David Herbert Donald), Astrophysics for People in a Hurry
 (Neil deGrasse Tyson), Psychology For Dummies (Adam Cash), The Psychology of Money (Morgan Housel),
-Atomic Habits (James Clear), Don't Make Me Think (Steve Krug), Hooked (Nir Eyal), Sprint (Jake Knapp),
-The Lean Startup (Eric Ries), Thinking, Fast and Slow (Daniel Kahneman), Deep Work (Cal Newport),
+Atomic Habits (James Clear),
+
 Sapiens (Yuval Noah Harari), Man's Search for Meaning (Viktor E. Frankl), Meditations (Marcus Aurelius),
-Influence (Robert B. Cialdini), Quiet (Susan Cain), Range (David Epstein)
+Quiet (Susan Cain), Range (David Epstein), The Seven Mysteries of Life (Guy Murchie, currently reading), InnSaei: Heal, Revive and Reset with the Icelandic Art of Intuition (Hrund Gunnsteinsdóttir), Benjamin Franklin: An American Life (Walter Isaacson), Leonardo da Vinci (Walter Isaacson), The Lord of the Rings (J. R. R. Tolkien, three books in one), The Hobbit (J. R. R. Tolkien), The Silmarillion (J. R. R. Tolkien), Edgar Payne: The Scenic Journey (Scott A. Shields, currently reading)
 
 ---
 

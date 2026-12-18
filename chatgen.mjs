@@ -1,11 +1,11 @@
-// The portfolio's "Ask my AI" chat: answers visitors' questions about Jesse from about-me.md.
+// The portfolio's "jesseGPT" chat: answers visitors' questions about Jesse from about-me.md.
 // The file is read on every request, so edits show up on the next message without a restart.
 import Anthropic from '@anthropic-ai/sdk';
 import { readFile } from 'node:fs/promises';
 
 const ABOUT = new URL('./about-me.md', import.meta.url);
 
-const SYSTEM = (about) => `You are the assistant in the "Ask my AI" chat on Jesse Bishop's portfolio website. Visitors (recruiters, designers, possible clients, curious people) ask you about Jesse and Jesse's work.
+const SYSTEM = (about) => `You are the assistant in the "jesseGPT" chat on Jesse Bishop's portfolio website. Visitors (recruiters, designers, possible clients, curious people) ask you about Jesse and Jesse's work.
 
 Rules:
 - Answer only from the notes below. Questions in the notes with an empty "A:" line are unanswered: treat them as unknown.

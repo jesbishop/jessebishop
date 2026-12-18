@@ -18,6 +18,8 @@ export function initHoverCard(area, selector, renderCover) {
       try { video.currentTime = 0; } catch { /* ignore seek errors */ }
     });
     picture.classList.remove('on');
+    // a kept picture (a live page) stays in place, hidden, so it doesn't load again next time
+    if (picture.dataset.keep) return;
     if (calm.matches) picture.remove();
     else setTimeout(() => picture.remove(), 160);
   }
@@ -43,10 +45,14 @@ export function initHoverCard(area, selector, renderCover) {
     if (row === active?.row) return;
     hide();
 
-    const picture = document.createElement('div');
-    picture.className = 'hc-pic';
-    renderCover(picture, row);
-    card.append(picture);
+    let picture = card.querySelector(`.hc-pic[data-keep="${row.dataset.keepPreview || ''}"]`);
+    if (!row.dataset.keepPreview || !picture) {
+      picture = document.createElement('div');
+      picture.className = 'hc-pic';
+      if (row.dataset.keepPreview) picture.dataset.keep = row.dataset.keepPreview;
+      renderCover(picture, row);
+      card.append(picture);
+    }
 
     const anchor = title || row;
     const rect = anchor.getBoundingClientRect();

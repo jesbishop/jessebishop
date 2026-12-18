@@ -51,7 +51,7 @@ async function cardApi(req, res) {
   }
 }
 
-// POST /api/chat {messages}: the "Ask my AI" chat, answering from about-me.md
+// POST /api/chat {messages}: the "jesseGPT" chat, answering from about-me.md
 async function chatApi(req, res) {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return json(res, 503, { error: 'No AI connected' });
   let body = '';
@@ -169,6 +169,16 @@ http.createServer(async (req, res) => {
   if (/(^|[\\/])\./.test(file.slice(normalize(root).length)) || /^[\\/]?[^\\/]+\.(mjs|md)$/.test(file.slice(normalize(root).length))) { res.writeHead(404); return res.end('Not found'); }
   try {
     const data = await readFile(file);
+    // video players ask for the file in pieces (Range requests); answer with just that piece
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && extname(file) === '.mp4') {
+      const size = data.length;
+      const start = range[1] === '' ? Math.max(0, size - Number(range[2])) : Number(range[1]);
+      const end = range[1] !== '' && range[2] !== '' ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start >= size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'no-store' });
+      return res.end(data.subarray(start, end + 1));
+    }
     // images may be drawn into WebGL by components installed on other sites, which needs CORS
     const image = ['.jpg', '.png', '.webp', '.svg'].includes(extname(file));
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', ...(image ? { 'Access-Control-Allow-Origin': '*' } : {}) });

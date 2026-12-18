@@ -1,6 +1,6 @@
 // Portfolio shell: icon rail, full-page portfolio, and a resizable side drawer
 // for the AI chat (stub), search and project pages. Plus light/dark theme.
-import { profile, projects, gallery, pages, books } from './content.js?v=books3d10';
+import { profile, projects, gallery, pages, books } from './content.js?v=books3d68';
 import { ask } from './chat.js';
 import { initGlass } from './glass.js';
 import { initSidebarPane } from './glasspop.js';
@@ -83,7 +83,7 @@ const projRow = (p, i) => `
           <span class="row-main">
             <span class="project-title-line"><b data-preview-anchor>${esc(p.title)}</b>${p.role ? `<span class="project-role">${esc(p.role)}</span>` : ''}</span>
             <small>${esc(p.blurb)}</small>
-            ${p.status || p.years || p.location ? `<span class="project-facts">${[p.status, p.years, p.location].filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('')}</span>` : ''}
+            ${p.status || p.years ? `<span class="project-facts">${[p.status, p.years].filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('')}</span>` : ''}
           </span>
           ${icon('chevron_right', 'row-go')}
         </a></li>`;
@@ -99,26 +99,266 @@ function renderProjects() {
 function projectBody(p) {
   return `
     <div class="pp-actions">
-      ${p.wordmark ? `<a class="circle brand gh-link wm-link" ${p.url ? `href="${esc(p.url)}" target="_blank" rel="noopener"` : 'tabindex="0"'} aria-label="Visit ${esc(p.title)}" title="Visit ${esc(p.title)}"><span class="wordmark" style="--wm:url('../${esc(p.wordmark)}')"></span>${icon('arrow_outward', 'gh-go')}</a>`
-        : p.url ? `<a class="pill solid" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)} ${icon('arrow_outward')}</a>` : ''}
+      ${p.wordmark ? `<a class="pill solid go-pill" ${p.url ? `href="${esc(p.url)}" target="_blank" rel="noopener"` : 'tabindex="0"'} aria-label="Visit ${esc(p.title)}">Visit${icon('arrow_outward', 'gh-go')}</a>`
+        : p.url ? `<a class="pill solid go-pill" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Visit ${esc(p.title)}">Visit${icon('arrow_outward', 'gh-go')}</a>` : ''}
       ${p.github ? `<a class="circle brand gh-link" href="${esc(p.github)}" target="_blank" rel="noopener" aria-label="${esc(p.title)} on GitHub" title="${esc(p.title)} on GitHub">${BRANDS.github}${icon('arrow_outward', 'gh-go')}</a>` : ''}
+      ${p.years ? `<span class="pp-date">${esc(p.years)}</span>` : ''}
     </div>
-    <dl class="pp-facts">
-      ${p.role ? `<div><dt>Role</dt><dd>${esc(p.role)}</dd></div>` : ''}
-      ${p.years ? `<div><dt>When</dt><dd>${esc(p.years)}</dd></div>` : ''}
-      ${p.location ? `<div><dt>Location</dt><dd>${esc(p.location)}</dd></div>` : ''}
-    </dl>
-    <div class="pp-about">${(p.about || [p.blurb]).map((t) => `<p>${esc(t)}</p>`).join('')}</div>`;
+    <div class="pp-about">${(p.about || [p.blurb]).map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+    ${projectStory(p)}`;
+}
+
+// Placeholder write-up for a project page: headed sections, with a loose pile of short clips in
+// between. Hovering a clip lifts it and shows its caption in the margin to the right.
+const STORY_CLIPS = [
+  { src: 'portfolio/videos/placeholder-1.mp4', caption: 'Placeholder caption for the first clip. Say what it shows and why it matters.' },
+  { src: 'portfolio/videos/placeholder-2.mp4', caption: 'A second clip. Swap in your own recording and a line about it.' },
+  { src: 'portfolio/videos/placeholder-3.mp4', caption: 'Placeholder: the main screen, with a short note on how it came together.' },
+  { src: 'portfolio/videos/placeholder-4.mp4', caption: 'One more clip, with a link or detail people might want to see.' },
+];
+function projectStory(p) {
+  const para = (t) => `<p>${esc(t)}</p>`;
+  const pile = (list) => `<div class="pp-collage" aria-label="Clips">${list.map((c, n) => `
+      <figure class="pp-clip pp-clip-${n + 1}" tabindex="0" data-caption="${esc(c.caption)}">
+        <video src="${esc(c.src)}" autoplay muted loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true"></video>
+      </figure>`).join('')}<p class="pp-collage-caption" aria-live="polite"></p></div>`;
+  // a written-up project: the clip pile right after the intro, then its headed sections
+  if (p.story) {
+    return `
+    <div class="pp-story">
+      ${p.clips ? pile(p.clips) : ''}
+      ${p.story.map((s) => s.clips ? pile(s.clips) : `${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}${(s.paragraphs || []).map(para).join('')}`).join('')}
+    </div>`;
+  }
+  const clips = STORY_CLIPS.map((c, n) => `
+      <figure class="pp-clip pp-clip-${n + 1}" tabindex="0" data-caption="${esc(c.caption)}">
+        <video src="${esc(c.src)}" autoplay muted loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true"></video>
+      </figure>`).join('');
+  return `
+    <div class="pp-story">
+      <h3>How it started</h3>
+      ${para(`Placeholder text about where ${p.title} came from. Describe the problem you noticed, who had it, and what made you want to build something rather than live with it.`)}
+      ${para('Add a second paragraph about the first version: what you tried, what was rough about it, and the moment it started to feel worth taking further.')}
+      <div class="pp-collage" aria-label="Clips">${clips}<p class="pp-collage-caption" aria-live="polite"></p></div>
+      <h3>How it works</h3>
+      ${para('Placeholder text walking through the main idea. Keep it concrete: what someone does first, what they see, and what happens next.')}
+      ${para('Use this paragraph for the details that make it different, like a clever shortcut, a design decision you are proud of, or a constraint that shaped the whole thing.')}
+      ${para('A third paragraph can cover the parts that are still in progress and what you plan to add next.')}
+      <h3>What I learned</h3>
+      ${para('Placeholder text about what building this taught you, whether that is about the people using it, the tools, or the way you work.')}
+      ${para('Finish with where it stands now and how people can try it, follow along, or get in touch.')}
+    </div>`;
+}
+// Lift a video out of the page into a large centred view (and back), the same way the hero video does.
+function liftVideo(video, home) {
+  if (document.querySelector('.pp-video-stage')) return;
+  const r = home.getBoundingClientRect();
+  const backdrop = document.createElement('div');
+  backdrop.className = 'pp-video-backdrop';
+  const stage = document.createElement('div');
+  stage.className = 'pp-video-stage';
+  const play = document.createElement('button');
+  play.type = 'button';
+  play.className = 'pp-video-btn';
+  const sync = () => { play.innerHTML = icon(video.paused ? 'play_arrow' : 'pause'); play.setAttribute('aria-label', video.paused ? 'Play video' : 'Pause video'); };
+  sync();
+  video.addEventListener('play', sync); video.addEventListener('pause', sync);
+  play.addEventListener('click', (e) => { e.stopPropagation(); video.paused ? video.play() : video.pause(); });
+  const shrink = document.createElement('button');
+  shrink.type = 'button';
+  shrink.className = 'pp-video-btn';
+  shrink.setAttribute('aria-label', 'Close enlarged video');
+  shrink.innerHTML = icon('close_fullscreen');
+  const bar = document.createElement('span');
+  bar.className = 'pp-video-controls';
+  bar.append(play, shrink);
+  const spot = document.createComment('video');
+  video.replaceWith(spot);
+  stage.append(video, bar);
+  document.body.append(backdrop, stage);
+  home.classList.add('is-lifted');
+  Object.assign(stage.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '6px' });
+  const target = () => {
+    const vw = innerWidth, vh = innerHeight, ar = (video.videoWidth || 16) / (video.videoHeight || 9);
+    let w = Math.min(vw * 0.86, 1400), hgt = w / ar;
+    if (hgt > vh * 0.82) { hgt = vh * 0.82; w = hgt * ar; }
+    return { left: (vw - w) / 2, top: (vh - hgt) / 2, width: w, height: hgt };
+  };
+  gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' });
+  gsap.to(stage, { ...target(), borderRadius: 18, duration: reduceMotion() ? 0 : 0.6, ease: 'expo.out' });
+  let closing = false;
+  const onResize = () => { if (!closing) gsap.set(stage, target()); };
+  const close = () => {
+    if (closing) return;
+    closing = true;
+    removeEventListener('keydown', onKey);
+    removeEventListener('resize', onResize);
+    video.removeEventListener('play', sync); video.removeEventListener('pause', sync);
+    const back = home.getBoundingClientRect();
+    gsap.to(backdrop, { opacity: 0, duration: 0.35, ease: 'power2.out' });
+    gsap.to(stage, {
+      left: back.left, top: back.top, width: back.width, height: back.height, borderRadius: 6,
+      duration: reduceMotion() ? 0 : 0.5, ease: 'expo.inOut',
+      onComplete() {
+        spot.replaceWith(video);
+        if (video.paused) video.play().catch(() => {});
+        stage.remove(); backdrop.remove();
+        home.classList.remove('is-lifted');
+        home.focus?.({ preventScroll: true });
+      },
+    });
+  };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  addEventListener('keydown', onKey);
+  addEventListener('resize', onResize);
+  backdrop.addEventListener('click', close);
+  shrink.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+  shrink.focus({ preventScroll: true });
+}
+function initStoryClips(root) {
+  root.querySelectorAll('.pp-collage').forEach((pile) => {
+    // fit the pile's height to its clips, so the text below sits right under them
+    const fit = () => {
+      const top = pile.getBoundingClientRect().top;
+      const clips = [...pile.querySelectorAll('.pp-clip')];
+      if (!clips.length || !pile.offsetWidth) return;
+      pile.style.height = 'auto';
+      const bottom = Math.max(...clips.map((c) => c.offsetTop + c.offsetHeight));
+      pile.style.height = `${Math.ceil(bottom + 6)}px`;
+    };
+    fit();
+    new ResizeObserver(fit).observe(pile.parentElement);
+    const cap = pile.querySelector('.pp-collage-caption');
+    let hideTimer = 0;
+    const show = (fig) => {
+      clearTimeout(hideTimer);
+      const pr = pile.getBoundingClientRect(), r = fig.getBoundingClientRect();
+      cap.textContent = fig.dataset.caption;
+      cap.style.top = `${Math.max(0, r.top - pr.top + r.height / 2)}px`;
+      cap.classList.add('on');
+      pile.querySelectorAll('.pp-clip').forEach((f) => f.classList.toggle('is-up', f === fig));
+    };
+    const hide = () => {
+      hideTimer = setTimeout(() => {
+        cap.classList.remove('on');
+        pile.querySelectorAll('.pp-clip').forEach((f) => f.classList.remove('is-up'));
+      }, 80);
+    };
+    pile.querySelectorAll('.pp-clip').forEach((fig) => {
+      fig.addEventListener('pointerenter', () => show(fig));
+      fig.addEventListener('focus', () => show(fig));
+      fig.addEventListener('pointerleave', hide);
+      fig.addEventListener('blur', hide);
+      // click (or Enter) opens the clip large, like the video at the top
+      const open = () => { const v = fig.querySelector('video'); if (v) { hide(); liftVideo(v, fig); } };
+      fig.addEventListener('click', open);
+      fig.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    });
+  });
 }
 // Hero: logo/mark starts in the frame and crossfades to the project image when one exists.
 function projHero(p) {
   const mark = p.logo
     ? `<img class="pp-hero-logo" src="${esc(p.logo)}" alt="" draggable="false" />`
     : `<span class="pp-hero-mark" style="--t1:${p.tint[0]};--t2:${p.tint[1]}">${icon(p.icon)}</span>`;
-  const shot = p.image
+  // a project video, when there is one, plays in the frame in place of the still image
+  const shot = p.video
+    ? `<video class="pp-hero-shot" src="${esc(p.video)}" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nopictureinpicture nodownload" aria-label="${esc(p.title)} demo video"></video>`
+    : p.image
     ? `<img class="pp-hero-shot" src="${esc(p.image)}" alt="${esc(p.title)}" draggable="false" />`
     : '';
-  return `<figure class="pp-hero${p.image ? ' has-shot' : ''}"><span class="pp-hero-media">${mark}${shot}</span></figure>`;
+  const controls = p.video ? `<span class="pp-video-controls">
+    <button type="button" class="pp-video-btn" data-video-play aria-label="Pause video" title="Pause">${icon('pause')}</button>
+    <button type="button" class="pp-video-btn" data-video-expand aria-label="Enlarge video" title="Enlarge">${icon('open_in_full')}</button>
+  </span>` : '';
+  return `<figure class="pp-hero${p.image || p.video ? ' has-shot' : ''}${p.video ? ' has-video' : ''}"><span class="pp-hero-media">${mark}${shot}${controls}</span></figure>`;
+}
+// A project's hero video: play/pause, and an enlarged view that grows out of the frame.
+function initHeroVideo(root) {
+  const media = root.querySelector('.pp-hero.has-video .pp-hero-media');
+  const video = media?.querySelector('video');
+  if (!video) return;
+  const playBtn = media.querySelector('[data-video-play]');
+  const expandBtn = media.querySelector('[data-video-expand]');
+  const syncPlay = () => {
+    const playing = !video.paused;
+    playBtn.innerHTML = icon(playing ? 'pause' : 'play_arrow');
+    playBtn.setAttribute('aria-label', playing ? 'Pause video' : 'Play video');
+    playBtn.title = playing ? 'Pause' : 'Play';
+  };
+  video.addEventListener('play', syncPlay);
+  video.addEventListener('pause', syncPlay);
+  playBtn.addEventListener('click', (e) => { e.stopPropagation(); video.paused ? video.play() : video.pause(); });
+
+  let open = null;
+  const target = () => {
+    const vw = innerWidth, vh = innerHeight, ar = (video.videoWidth || 16) / (video.videoHeight || 9);
+    let w = Math.min(vw * 0.86, 1400), hgt = w / ar;
+    if (hgt > vh * 0.82) { hgt = vh * 0.82; w = hgt * ar; }
+    return { left: (vw - w) / 2, top: (vh - hgt) / 2, width: w, height: hgt };
+  };
+  const close = () => {
+    if (!open || open.closing) return;
+    open.closing = true;
+    const { stage, backdrop, onKey } = open;
+    removeEventListener('keydown', onKey);
+    const r = media.getBoundingClientRect();
+    gsap.to(backdrop, { opacity: 0, duration: 0.35, ease: 'power2.out' });
+    gsap.to(stage, {
+      left: r.left, top: r.top, width: r.width, height: r.height, borderRadius: 16,
+      duration: reduceMotion() ? 0 : 0.5, ease: 'expo.inOut',
+      onComplete() {
+        media.insertBefore(video, media.querySelector('.pp-video-controls'));
+        media.append(media.querySelector('.pp-video-controls'));
+        video.style.opacity = '';
+        stage.remove(); backdrop.remove();
+        media.classList.remove('is-lifted');
+        expandBtn.focus({ preventScroll: true });
+        open = null;
+      },
+    });
+  };
+  const expand = () => {
+    if (open) return close();
+    const r = media.getBoundingClientRect();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'pp-video-backdrop';
+    const stage = document.createElement('div');
+    stage.className = 'pp-video-stage';
+    const shrink = document.createElement('button');
+    shrink.type = 'button';
+    shrink.className = 'pp-video-btn pp-video-close';
+    shrink.setAttribute('aria-label', 'Close enlarged video');
+    shrink.title = 'Close';
+    shrink.innerHTML = icon('close_fullscreen');
+    const play2 = document.createElement('button');
+    play2.type = 'button';
+    play2.className = 'pp-video-btn';
+    const sync2 = () => { play2.innerHTML = icon(video.paused ? 'play_arrow' : 'pause'); play2.setAttribute('aria-label', video.paused ? 'Play video' : 'Pause video'); };
+    sync2();
+    video.addEventListener('play', sync2); video.addEventListener('pause', sync2);
+    play2.addEventListener('click', (e) => { e.stopPropagation(); video.paused ? video.play() : video.pause(); });
+    shrink.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+    const bar = document.createElement('span');
+    bar.className = 'pp-video-controls';
+    bar.append(play2, shrink);
+    stage.append(video, bar);
+    document.body.append(backdrop, stage);
+    media.classList.add('is-lifted');
+    Object.assign(stage.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    const t = target();
+    gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' });
+    gsap.to(stage, { ...t, borderRadius: 18, duration: reduceMotion() ? 0 : 0.6, ease: 'expo.out' });
+    backdrop.addEventListener('click', close);
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    addEventListener('keydown', onKey);
+    open = { stage, backdrop, onKey };
+    shrink.focus({ preventScroll: true });
+  };
+  expandBtn.addEventListener('click', (e) => { e.stopPropagation(); expand(); });
+  addEventListener('resize', () => { if (open && !open.closing) gsap.set(open.stage, target()); });
+  // leaving the page while enlarged: put everything away
+  root._closeHeroVideo = () => { if (open) { open.stage.remove(); open.backdrop.remove(); open = null; } };
 }
 // Project page: current project, then the other projects listed at the bottom.
 function renderProjectPage(i) {
@@ -126,8 +366,9 @@ function renderProjectPage(i) {
   const others = projects.map((q, j) => (j === i ? '' : projRow(q, j))).join('');
   return `
   <section class="sec intro" data-sec="about">
+    <h1 class="headline big pp-title"><span>${esc(p.title)}.</span> <span class="muted">${esc(p.blurb)}</span></h1>
+    ${p.meta ? `<p class="pp-meta">${esc(p.meta)}</p>` : ''}
     ${projHero(p)}
-    <h1 class="headline big"><span>${esc(p.title)}.</span> <span class="muted">${esc(p.blurb)}</span></h1>
     ${projectBody(p)}
   </section>
   ${others ? `<section class="sec" data-sec="projects"><header class="sec-head"><h2>More projects</h2></header><ul class="list project-list">${others}</ul></section>` : ''}
@@ -165,23 +406,33 @@ function componentTile(c, tag = 'a') {
 
 function renderCardLab() {
   return `<section class="sec comps" data-sec="cards" aria-labelledby="home-components-heading">
-    <header class="sec-head home-components-head">
-      <h2 id="home-components-heading" aria-description="${COMPONENTS.length} demos">Interactive components<span class="home-components-count" aria-hidden="true">${COMPONENTS.length}</span></h2>
-      <a class="home-components-all" href="#/components" data-component="components" aria-label="View all interactive components">View all${icon('arrow_forward')}</a>
+    <header class="sec-head home-components-head" data-keep-preview="library">
+      <h2 id="home-components-heading" aria-description="${COMPONENTS.length} demos">React components<span class="home-components-count" aria-hidden="true">${COMPONENTS.length}</span></h2>
+      <a class="home-components-all" href="#/components" data-component="components" aria-label="View all React components"><span>View all</span>${icon('arrow_forward')}</a>
     </header>
-    <div class="comp-grid">${COMPONENTS.map((c) => componentTile(c)).join('')}</div>
+    <div class="comp-grid">${COMPONENTS.slice().sort((a, b) => (b.added || '').localeCompare(a.added || '')).slice(0, 5).map((c) => componentTile(c)).join('')}</div>
   </section>`;
 }
 
 const compCardHTML = (c) => componentTile(c, 'article');
 function renderFooter() {
+  return ''; // no footer on the site
+  // eslint-disable-next-line no-unreachable
   return `
   <footer class="sec foot">
     <div><h3>Pages</h3>${pages.map((p) => `<button class="foot-link" data-goto="${p.view}">${esc(p.label)}</button>`).join('')}</div>
     <div><h3>Elsewhere</h3>${profile.links.map((l) => `<a class="foot-link" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div>
   </footer>`;
 }
-const allSections = () => renderIntro() + renderProjects() + renderCardLab() + renderGallery() + renderFooter();
+function renderHomeShelf() {
+  return `<section class="sec home-shelf" aria-labelledby="home-shelf-heading">
+    <header class="sec-head home-components-head">
+      <h2 id="home-shelf-heading">Bookshelf<span class="home-components-count" aria-hidden="true">${books.length}</span></h2>
+    </header>
+    <div class="home-shelf-stage" data-shelf-stage></div>
+  </section>`;
+}
+const allSections = () => renderIntro() + renderProjects() + renderCardLab() + renderHomeShelf() + renderGallery() + renderFooter();
 
 // ---------------------------------------------------------------------------
 // Layout skeleton
@@ -218,9 +469,8 @@ const SEARCH_MARK = `<svg class="rail-mark rail-search" viewBox="0 0 24 24" aria
 const railTop = [
   { id: 'about', icon: null, tip: profile.name },
   { id: 'projects', icon: 'deployed_code', tip: 'Projects' },
-  { id: 'components', tip: 'Interactive Components', markup: COMPONENTS_MARK },
-  { id: 'bookshelf', tip: 'Bookshelf', markup: BOOK_MARK },
-  { id: 'chat', markup: ROBOT, tip: 'Ask my AI' },
+  { id: 'components', tip: 'React Components', markup: COMPONENTS_MARK },
+  { id: 'chat', markup: ROBOT, tip: 'jesseGPT' },
   { id: 'search', tip: 'Search', markup: SEARCH_MARK },
 ];
 
@@ -252,12 +502,15 @@ function buildShell() {
       picture.innerHTML = projCover(projects[trigger.dataset.project]);
       return;
     }
-    picture.innerHTML = '<div class="hc-library"><div></div><div></div></div>';
-    const [holo, crosshair] = picture.firstElementChild.children;
-    cardThumb(holo, {});
-    crosshairThumb(crosshair, {});
+    // the real component library, live, in grid view, shrunk down to fit the card
+    picture.classList.add('hc-live');
+    picture.innerHTML = '<iframe class="hc-page" src="./?view=grid&preview=1#/components" tabindex="-1" aria-hidden="true" loading="eager"></iframe>';
+    const fit = () => { const f = picture.querySelector('.hc-page'); if (f && picture.offsetWidth) f.style.transform = `scale(${picture.offsetWidth / 1440})`; };
+    requestAnimationFrame(fit);
+    addEventListener('resize', fit);
   });
   initHomeLabs();
+  mountHomeShelf();
 
   // Chat panes slide in beside the rail.
   const chatPane = (id, label, h, content) => {
@@ -301,7 +554,7 @@ function buildShell() {
     el.querySelector('[data-close]').addEventListener('click', () => pop.close());
     pops[id] = pop;
   };
-  chatPane('chat', 'Ask my AI', `<span class="msg-ava">${ROBOT}</span>`, `
+  chatPane('chat', 'jesseGPT', `<span class="msg-ava">${ROBOT}</span>`, `
     <div class="chat-log" id="chat-log" aria-live="polite"></div>
     <div class="chat-suggest" id="chat-suggest">
       ${['What do you work on?', 'Tell me about Calliper', 'How can I reach you?'].map((s) => `<button class="s-chip">${esc(s)}</button>`).join('')}
@@ -361,31 +614,117 @@ const bookFromPage = (i) => (isBookPage(i) ? books.find((b) => bookPageId(b) ===
 
 let disposeBookshelf = null;
 let bookshelfMount = 0;
+// the shelf is built once, ahead of time, and kept: opening the page just shows it
+let readyShelf = null; // { section, control }
+let shelfBuilding = null;
 
 function tearDownBookshelf() {
   bookshelfMount += 1;
-  disposeBookshelf?.();
+  if (readyShelf) { readyShelf.control.pause?.(); park(readyShelf.section); }
   disposeBookshelf = null;
 }
+// an invisible spot the size of the page, where the shelf is built and waits
+function park(section) {
+  let lot = document.getElementById('shelf-park');
+  if (!lot) {
+    lot = document.createElement('div');
+    lot.id = 'shelf-park';
+    lot.setAttribute('aria-hidden', 'true');
+    lot.inert = true;
+    lot.style.cssText = 'position:fixed;top:0;right:0;width:calc(100vw - var(--rail-w, 0px));height:100vh;opacity:0;pointer-events:none;z-index:-1;overflow:hidden';
+    document.body.append(lot);
+  }
+  lot.append(section);
+}
+function buildShelf() {
+  shelfBuilding ??= (async () => {
+    const { initBookshelf3D } = await import('./bookshelf3d.js?v=books3d68');
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderBookshelf();
+    const section = wrap.firstElementChild;
+    park(section);
+    const control = initBookshelf3D(section, {
+      books,
+      slugOf: bookSlug,
+      onOpen: (book, from) => {
+        pendingBookMorph = from || null;
+        showPage(bookPageId(book));
+      },
+    });
+    readyShelf = { section, control };
+    return readyShelf;
+  })();
+  return shelfBuilding;
+}
 
-// load the bookshelf code and cover sizes early, so opening it starts the books at once
-(window.requestIdleCallback || setTimeout)(() => {
-  import('./bookshelf3d.js?v=books3d10').then((m) => m.warmCovers?.(books)).catch(() => {});
-});
+// build the shelf while the browser is idle, then let it rest out of sight until it's opened
+// (not inside the "View all" hover preview, which only shows the component library)
+if (false) (window.requestIdleCallback || setTimeout)(() => { // the bookshelf lives only on the homepage now
+  buildShelf().then((shelf) => {
+    // give it a moment to draw once (shaders and textures get ready), then pause
+    setTimeout(() => { if (shelf.section.parentElement?.id === 'shelf-park') shelf.control.pause?.(); }, 2500);
+  }).catch(() => {});
+}, { timeout: 2500 });
+
+// the homepage's smaller shelf: built when it nears the screen, paused while out of sight
+function mountHomeShelf() {
+  const section = document.querySelector('.home-shelf');
+  if (!section || /[?&]preview=1\b/.test(location.search)) return;
+  let control = null, visible = false;
+  // built straight away (not when scrolled to), so the books are already standing when you reach them
+  let tries = 0;
+  // (Re)build the 3D shelf. The browser can drop a page's 3D drawing surface when too many are open
+  // (other WebGL components) or after a GPU hiccup; the shelf then goes blank, so rebuild it.
+  const build = () => import('./bookshelf3d.js?v=books3d68').then(({ initBookshelf3D }) => {
+        control = initBookshelf3D(section, {
+          books, slugOf: bookSlug, bookPx: 1, fillWidth: true, flush: true, noEnter: true,
+          // the canvas reaches past the column as far as the page allows, so a pulled-out book isn't cut off
+          bleed: (stage) => {
+            const fpEl = $('#fullpage'), fp = fpEl.getBoundingClientRect(), col = section.getBoundingClientRect();
+            const right = fp.left + fpEl.clientWidth; // inside the scrollbar
+            const b = Math.round(Math.max(0, Math.min(240, col.left - fp.left - 4, right - col.right - 4)));
+            stage.style.marginInline = `${-b}px`;
+            stage.style.setProperty('--bleed', `${b}px`);
+            return b;
+          },
+          // stop drawing the 3D shelf right away so the cover's flight gets every frame
+          onOpen: (book, from) => { control?.pause?.(); pendingBookMorph = from || null; showPage(bookPageId(book)); },
+        });
+        tries = 0;
+        section.hidden = false;
+        const canvas = section.querySelector('canvas.shelf-canvas');
+        canvas?.addEventListener('webglcontextlost', (ev) => {
+          ev.preventDefault();
+          const old = control; control = null;
+          setTimeout(() => { try { old?.(); } catch {} build(); }, 400);
+        }, { once: true });
+        // let it draw for a moment (shaders and covers get ready), then rest until it's on screen
+        setTimeout(() => { if (!visible) control?.pause?.(); }, 2500);
+      }).catch((err) => {
+        console.warn('shelf', err); window.__shelfErr = String(err?.stack || err);
+        // 3D may be briefly unavailable: try again a few times before leaving the section out
+        if (++tries <= 3) setTimeout(build, 1500 * tries);
+        // temporary: say why on the page instead of hiding the section, so we can see what this browser reports
+        else { const st = section.querySelector('[data-shelf-stage]'); if (st) st.innerHTML = `<p style="padding:16px 0;color:var(--s-muted);font-size:13px;white-space:pre-wrap">The 3D bookshelf couldn't start in this browser:\n${esc(String(err?.message || err))}</p>`; }
+      });
+  build();
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (!control) return;
+    if (visible) control.resume?.(); else control.pause?.();
+  }, { rootMargin: '200px 0px' }).observe(section);
+}
+
 async function mountBookshelf(host) {
   tearDownBookshelf();
   if (!host) return;
   const token = bookshelfMount;
-  const { initBookshelf3D } = await import('./bookshelf3d.js?v=books3d10');
+  const shelf = await buildShelf();
   if (token !== bookshelfMount || !host.isConnected) return;
-  disposeBookshelf = initBookshelf3D(host, {
-    books,
-    slugOf: bookSlug,
-    onOpen: (book, from) => {
-      pendingBookMorph = from || null;
-      showPage(bookPageId(book));
-    },
-  });
+  host.replaceWith(shelf.section);
+  shelf.section.inert = false;
+  shelf.control.resume?.();
+  disposeBookshelf = shelf.control;
 }
 
 function bookSpine(book) {
@@ -441,7 +780,6 @@ function renderBookPage(book) {
       <div><dt>Published</dt><dd>${esc(book.year)}</dd></div>
     </dl>
     <div class="pp-about">${(book.about || [book.blurb]).map((t) => `<p>${esc(t)}</p>`).join('')}</div>
-    ${book.buy ? `<p class="book-buy"><a class="pill ghost" href="${esc(book.buy)}" target="_blank" rel="noopener">Get the book${icon('arrow_outward')}</a></p>` : ''}
   </section>
   ${renderFooter()}`;
 }
@@ -472,13 +810,36 @@ function renderComponentPreview(stage, id, width) {
     return [c.label, c.type === 'range' ? (v - c.min) / (c.max - c.min) : 1, c.type === 'range' ? `${+(+v).toFixed(2)}${c.unit || ''}` : c.type === 'toggle' ? (v ? 'on' : 'off') : String(v)];
   });
 }
-function fillCards(scope) {
-  scope.querySelectorAll('.comp-card').forEach((card) => {
-    const id = card.dataset.component, stage = $('.cc-stage', card);
-    const rows = renderComponentPreview(stage, id);
-    const controls = $('.cc-rows', card);
-    if (controls) controls.innerHTML = rows.map(([label, f, text]) => `<div class="cc-row"><span>${esc(label)}</span><i style="--f:${Math.max(0, Math.min(1, f))}"></i><output>${esc(text)}</output></div>`).join('');
+function fillCard(card) {
+  if (card.dataset.filled || !card.isConnected) return;
+  card.dataset.filled = '1';
+  const id = card.dataset.component, stage = $('.cc-stage', card);
+  const rows = renderComponentPreview(stage, id);
+  const controls = $('.cc-rows', card);
+  if (controls) controls.innerHTML = rows.map(([label, f, text]) => `<div class="cc-row"><span>${esc(label)}</span><i style="--f:${Math.max(0, Math.min(1, f))}"></i><output>${esc(text)}</output></div>`).join('');
+}
+// cards come to life only when they're on or near the screen, a couple per frame,
+// so opening a page full of live previews doesn't stall its entrance
+const cardQueue = [];
+let cardPump = 0;
+let cardsHoldUntil = 0; // set when a page swaps, so its entrance runs before any preview is built
+function pumpCards() {
+  cardPump = 0;
+  if (performance.now() < cardsHoldUntil) { cardPump = requestAnimationFrame(pumpCards); return; }
+  const start = performance.now();
+  while (cardQueue.length && performance.now() - start < 8) fillCard(cardQueue.shift());
+  if (cardQueue.length) cardPump = requestAnimationFrame(pumpCards);
+}
+const cardWatch = new IntersectionObserver((entries) => {
+  entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    cardWatch.unobserve(e.target);
+    cardQueue.push(e.target);
   });
+  if (cardQueue.length && !cardPump) cardPump = requestAnimationFrame(pumpCards);
+}, { rootMargin: '300px 0px' });
+function fillCards(scope) {
+  scope.querySelectorAll('.comp-card').forEach((card) => { if (!card.dataset.filled) cardWatch.observe(card); });
 }
 let pageIndex = null, homeScroll = 0, agentPill = null;
 let pendingMorph = null; // { rect, project } captured from the clicked favicon
@@ -616,35 +977,38 @@ function morphBookCover(from, art) {
   hero?.classList.add('morphing');
   page?.classList.add('book-arriving');
 
+  // put the flying cover up right away, where the shelf book was, so there's never an empty frame
+  const flyer = document.createElement('img');
+  flyer.className = 'book-cover-morph';
+  flyer.src = from.src || art.currentSrc || art.src;
+  flyer.alt = '';
+  flyer.setAttribute('aria-hidden', 'true');
+  Object.assign(flyer.style, { position: 'fixed', left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px', objectFit: 'cover', borderRadius: '4px', zIndex: 90, pointerEvents: 'none', transformOrigin: '50% 50%', transform: 'rotate(-3deg)' });
+  document.body.append(flyer);
   return new Promise((resolve) => {
     const start = () => {
+      // the book page opens at its top: scroll there first, or the landing spot is measured off-screen
+      const scroller = document.querySelector('#fullpage');
+      if (scroller) scroller.scrollTop = 0;
       const dest = art.getBoundingClientRect();
       if (!dest.width || !dest.height) {
+        flyer.remove();
         finish();
         resolve();
         return;
       }
-      const flyer = document.createElement('img');
-      flyer.className = 'book-cover-morph';
-      flyer.src = from.src || art.currentSrc || art.src;
-      flyer.alt = '';
-      flyer.setAttribute('aria-hidden', 'true');
-      document.body.append(flyer);
-      gsap.set(flyer, {
-        position: 'fixed',
-        left: from.left,
-        top: from.top,
-        width: from.width,
-        height: from.height,
-        objectFit: 'cover',
-        borderRadius: 3,
-        zIndex: 90,
-        pointerEvents: 'none',
-        rotate: -3,
-        transformOrigin: '50% 50%',
-        boxShadow: '0 18px 40px rgba(0,0,0,.28)',
-      });
+      // clicked spine-on, the start rect is a thin strip: start at the cover's real shape, squeezed, and turn it open
+      const aspect = dest.width / dest.height;
+      const startW = Math.max(from.width, from.height * aspect);
+      const squeeze = from.width / startW;
+      from = { ...from, left: from.left + from.width / 2 - startW / 2, width: startW };
+      // the flight aims at the cover box's live position every frame, so if the page settles
+      // a few pixels while the cover is in the air it still glides straight into the box
+      gsap.set(flyer, { transformOrigin: '50% 50%', boxShadow: '0 14px 28px rgba(0,0,0,.24)', willChange: 'left, top, width, height, transform' });
+      const mix = (x, y, p) => x + (y - x) * p;
+      const state = { p: 0 };
       const tl = gsap.timeline({
+        paused: true,
         onComplete() {
           flyer.remove();
           page?.classList.remove('book-arriving');
@@ -652,26 +1016,21 @@ function morphBookCover(from, art) {
           resolve();
         },
       });
-      tl.to(flyer, {
-        left: (from.left + dest.left) / 2,
-        top: Math.max(12, Math.min(from.top, dest.top) - 18),
-        width: (from.width + dest.width) / 2,
-        height: (from.height + dest.height) / 2,
-        rotate: 2,
-        duration: 0.34,
-        ease: 'power2.out',
-      });
-      tl.to(flyer, {
-        left: dest.left,
-        top: dest.top,
-        width: dest.width,
-        height: dest.height,
-        rotate: 0,
-        borderRadius: 4,
-        boxShadow: '0 14px 28px rgba(40, 28, 16, .22)',
-        duration: 0.46,
+      tl.to(state, {
+        p: 1,
+        duration: 0.62,
         ease: 'power3.inOut',
+        onUpdate() {
+          const d = art.getBoundingClientRect();
+          const p = state.p;
+          flyer.style.left = mix(from.left, d.left, p) + 'px';
+          flyer.style.top = mix(from.top, d.top, p) + 'px';
+          flyer.style.width = mix(from.width, d.width, p) + 'px';
+          flyer.style.height = mix(from.height, d.height, p) + 'px';
+          flyer.style.transform = `rotate(${mix(-3, 0, p)}deg) scaleX(${mix(squeeze, 1, Math.min(1, p * 2))})`;
+        },
       });
+      tl.play();
     };
     if (art.complete && art.naturalWidth) start();
     else {
@@ -710,7 +1069,20 @@ function animateInlineComposer(visible, restoreFocus = false) {
 }
 // show the home page (null) or project i, rising in like the intro does
 function showPage(i, push = true) {
+  if (i === 'bookshelf') { // there's no bookshelf page: go to the homepage's shelf
+    if (pageIndex !== null) {
+      homeScroll = 0;
+      showPage(null, push);
+    } else if (push) history.pushState(null, '', location.pathname + location.search);
+    requestAnimationFrame(() => {
+      const shelf = document.querySelector('.home-shelf');
+      const fp = $('#fullpage');
+      if (shelf) fp.scrollTo({ top: fp.scrollTop + shelf.getBoundingClientRect().top - fp.getBoundingClientRect().top - 24, behavior: 'instant' });
+    });
+    return;
+  }
   const fp = $('#fullpage'), home = $('.page-col.home'), proj = $('.page-col.project-page');
+  proj._closeHeroVideo?.(); proj._closeHeroVideo = null;
   const component = componentForPage(i);
   if (inlineComposer) {
     const current = pops.comp.isOpen() ? chatComposers.comp : inlineComposer.controller;
@@ -758,7 +1130,7 @@ function showPage(i, push = true) {
       componentVisits[i] = Date.now();
       store.set('lab-component-visits', JSON.stringify(componentVisits));
     }
-  } else if (typeof i === 'number') proj.innerHTML = renderProjectPage(i);
+  } else if (typeof i === 'number') { proj.innerHTML = renderProjectPage(i); initHeroVideo(proj); initStoryClips(proj); }
   else initHomeLabs();
   home.hidden = i !== null;
   proj.hidden = i === null;
@@ -770,6 +1142,7 @@ function showPage(i, push = true) {
   const compMorph = pendingCompMorph;
   pendingCompMorph = null;
   shown.classList.remove('enter');
+  cardsHoldUntil = performance.now() + (reduceMotion() ? 0 : 380);
   void shown.offsetWidth; // restart the entrance
   if (morph && typeof i === 'number') {
     shown.classList.add('enter', 'project-entering');
@@ -1132,7 +1505,7 @@ const chatHistory = []; // the conversation so far, so follow-up questions make 
 function renderChatIntro() {
   if (chatStarted) return;
   chatStarted = true;
-  addMsg('ai', `Hi! I’m ${profile.name.split(' ')[0]}’s AI assistant. Ask me anything about ${profile.name.split(' ')[0]}’s work, background, or how ${profile.name.split(' ')[0]} likes to work.`);
+  addMsg('ai', `Hi! I’m jesseGPT. Ask me anything about ${profile.name.split(' ')[0]}’s work, background, or how ${profile.name.split(' ')[0]} likes to work.`);
 }
 async function sendChat(text) {
   text = text.trim();
@@ -1140,12 +1513,20 @@ async function sendChat(text) {
   lastGeneralChat = { text, time: Date.now() };
   $('#chat-suggest').hidden = true;
   addMsg('user', text);
-  const pending = addMsg('ai', '…');
-  pending.classList.add('typing');
+  // the same shimmering "Thinking" and timer the component editor shows while the AI works
+  const log = $('#chat-log');
+  const work = { started: Date.now(), phase: 'Thinking', steps: [] };
+  liveWork(log, work);
+  log.scrollTop = log.scrollHeight;
+  const tick = setInterval(() => liveWork(log, work), 1000);
   const reply = await ask(text, chatHistory);
+  clearInterval(tick);
   chatHistory.push({ role: 'user', text }, { role: 'assistant', text: reply });
-  pending.classList.remove('typing');
-  linkify(pending.querySelector('p'), reply);
+  const done = log.querySelector('.msg.working');
+  done.className = 'msg ai answer';
+  done.innerHTML = '<div class="ans"><p></p></div>';
+  linkify(done.querySelector('p'), reply);
+  log.scrollTop = log.scrollHeight;
 }
 
 // --- search ---------------------------------------------------------------
@@ -1172,15 +1553,34 @@ function mountSearchDialog(rail) {
     for (const [key, pop] of Object.entries(pops)) if (key !== 'search') pop.close();
     refresh();
     gsap.killTweensOf(dialog);
+    const calm = composerMotion.matches;
+    // the rail's lens gives a quick press, then the panel grows out from its side of the screen
+    if (!calm) gsap.fromTo(trigger.querySelector('.rail-search'), { scale: .82 }, { scale: 1, duration: .5, ease: 'back.out(3)', clearProps: 'transform' });
     if (!dialog.open) {
-      if (!composerMotion.matches) gsap.set(dialog, { opacity: 0, y: 8, scale: .98, '--search-dim': 0 });
       dialog.showModal();
+      if (!calm) {
+        const t = trigger.getBoundingClientRect(), d = dialog.getBoundingClientRect();
+        gsap.set(dialog, {
+          transformOrigin: `${t.left + t.width / 2 - d.left}px ${t.top + t.height / 2 - d.top}px`,
+          opacity: 0, scale: .94, y: 6, force3D: true,
+        });
+      }
     }
     $('#search-text', dialog).focus({ preventScroll: true });
-    gsap.to(dialog, {
-      opacity: 1, y: 0, scale: 1, '--search-dim': .24,
-      duration: composerMotion.matches ? 0 : .24, ease: 'power3.out',
-    });
+    requestAnimationFrame(() => dialog.classList.add('dim'));
+    if (calm) { gsap.set(dialog, { opacity: 1, scale: 1, y: 0 }); return; }
+    // only opacity and transform move, so the browser can animate it without repainting;
+    // it starts once the hidden panel has been drawn, so its first heavy frame isn't part of the motion
+    const items = dialog.querySelectorAll('.search-header, #search-results > *:nth-child(-n+8)');
+    gsap.set(items, { opacity: 0, y: 6 });
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (open) intro(); }));
+    const intro = () => gsap.timeline()
+      .to(dialog, { opacity: 1, duration: .22, ease: 'power1.out' }, 0)
+      .to(dialog, { scale: 1, y: 0, duration: .55, ease: 'expo.out', force3D: true }, 0)
+      // the field and the first results settle in just behind the panel
+      .fromTo(items,
+        { opacity: 0, y: 6 },
+        { opacity: 1, y: 0, duration: .4, ease: 'power3.out', stagger: .03, force3D: true, clearProps: 'opacity,transform' }, .08);
   }
 
   function close() {
@@ -1188,12 +1588,15 @@ function mountSearchDialog(rail) {
     open = false;
     if (trigger.classList.contains('active')) setActive(beforePop);
     gsap.killTweensOf(dialog);
+    gsap.killTweensOf(dialog.querySelectorAll('.search-header, #search-results > *'));
+    dialog.classList.remove('dim');
     gsap.to(dialog, {
-      opacity: 0, y: 5, scale: .98, '--search-dim': 0,
-      duration: composerMotion.matches ? 0 : .16, ease: 'power2.in',
+      opacity: 0, scale: .97, y: 4, force3D: true,
+      duration: composerMotion.matches ? 0 : .17, ease: 'power2.in',
       onComplete() {
         dialog.close();
-        gsap.set(dialog, { clearProps: 'opacity,transform,--search-dim' });
+        gsap.set(dialog, { clearProps: 'opacity,transform,transformOrigin' });
+        gsap.set(dialog.querySelectorAll('.search-header, #search-results > *'), { clearProps: 'opacity,transform' });
       },
     });
   }
@@ -1219,7 +1622,7 @@ function searchConversations() {
     }];
   });
   if (lastGeneralChat) conversations.push({
-    title: 'Ask my AI', text: lastGeneralChat.text, mark: ROBOT, time: lastGeneralChat.time,
+    title: 'jesseGPT', text: lastGeneralChat.text, mark: ROBOT, time: lastGeneralChat.time,
     go() {
       if (componentForPage(pageIndex)) showPage(null);
       navigate('chat');
@@ -1246,7 +1649,7 @@ function initSearch(dialog) {
     const q = input.value.trim().toLowerCase();
     const groups = [
       { title: 'Projects', items: projects.map((p, i) => ({ title: p.title, text: p.blurb, project: p, go: () => openProject(i) })) },
-      { title: 'Chat', items: [{ title: 'Ask my AI', text: 'Open sidebar chat', mark: ROBOT, go: () => navigate('chat') }] },
+      { title: 'Chat', items: [{ title: 'jesseGPT', text: 'Open sidebar chat', mark: ROBOT, go: () => navigate('chat') }] },
       { title: 'Recent chats', items: searchConversations(), empty: 'Conversations you start appear here.' },
       { title: 'Components', items: COMPONENTS.map((c) => ({
         title: c.name, text: c.category, icon: 'widgets', thumbnail: { id: c.id }, go: () => showPage(c.id),
@@ -1280,11 +1683,21 @@ function initSearch(dialog) {
       return `<section class="search-group"><h3>${esc(title)}</h3>${rows ? `<ul class="list">${rows}</ul>` : `<p class="search-empty">${esc(empty)}</p>`}</section>`;
     }).join('');
     out.innerHTML = sections || `<p class="search-empty" role="status">Nothing matches “${esc(input.value)}”.</p>`;
-    out.querySelectorAll('.search-thumbnail').forEach((box) => {
-      renderSearchThumbnail(box, hits[+box.closest('[data-hit]').dataset.hit].thumbnail);
-    });
+    // the first few previews draw at once; the rest follow a few per frame, so opening stays smooth
+    const boxes = [...out.querySelectorAll('.search-thumbnail')];
+    const draw = (box) => { if (box.isConnected) renderSearchThumbnail(box, hits[+box.closest('[data-hit]').dataset.hit].thumbnail); };
+    const run = ++thumbRun;
+    boxes.splice(0, 3).forEach(draw);
+    const more = () => {
+      if (run !== thumbRun || !boxes.length) return;
+      boxes.splice(0, 2).forEach(draw);
+      requestAnimationFrame(more);
+    };
+    setTimeout(() => requestAnimationFrame(more), 700);
     out.scrollTop = 0;
   }
+  let thumbRun = 0;
+  let builtFor = null;
   function activate(index) {
     const hit = hits[index];
     if (!hit || !pops.search.isOpen()) return;
@@ -1297,7 +1710,7 @@ function initSearch(dialog) {
     pops.search.close();
     hit.go();
   }
-  input.addEventListener('input', render);
+  input.addEventListener('input', () => { builtFor = null; render(); });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing && hits.length) {
       event.preventDefault();
@@ -1308,7 +1721,12 @@ function initSearch(dialog) {
     const hit = event.target.closest('[data-hit]');
     if (hit) activate(+hit.dataset.hit);
   });
-  return () => { input.value = ''; render(); };
+  // reopening with nothing new to show keeps the list as it was, instead of rebuilding every preview
+  return () => {
+    const key = JSON.stringify(searchConversations().map((c) => c.title));
+    if (input.value || builtFor !== key) { input.value = ''; render(); builtFor = key; }
+    else out.scrollTop = 0;
+  };
 }
 
 function openProject(i, fromEl) {
@@ -1342,6 +1760,8 @@ function wire() {
     if (comp) {
       e.preventDefault(); closePops();
       const id = comp.dataset.component;
+      // "View all" opens the library in grid view
+      if (comp.matches('.home-components-all')) { try { localStorage.setItem('bp-wide', '1'); } catch {} }
       // the back arrow returns to wherever you opened the component from, home included (at the same scroll spot)
       if (id === 'components' && comp.matches('.cx-back') && compCameFrom === 'home') { showPage(null); return; }
       if (id !== 'components') compCameFrom = pageIndex === null ? 'home' : 'components';
@@ -1391,6 +1811,7 @@ function wire() {
 
   // Caliper mark: one rainbow flicker on enter, then solid again even if the pointer stays
   const flashCaliper = (mark) => {
+    return; // the hover flicker is turned off
     if (!mark || mark.dataset.flashLock || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     mark.dataset.flashLock = '1';
     mark.classList.add('is-flashing');
@@ -1421,4 +1842,7 @@ initColorPicker();
 setActive('about');
 if (projectFromHash() !== null) showPage(projectFromHash(), false); // a shared link to a project page
 initMenus();
-playIntro($('#rail [data-nav="chat"] .bot'));
+// inside the "View all" hover preview the page appears as it is: no intro, no entrance animations
+const inPreview = /[?&]preview=1\b/.test(location.search);
+if (inPreview) document.documentElement.classList.add('preview-frame');
+else playIntro($('#rail [data-nav="chat"] .bot'));

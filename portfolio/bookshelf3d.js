@@ -33,6 +33,9 @@ function shade(hex, amount) {
   return `#${color.getHexString()}`;
 }
 
+const painted = new Map();
+const once = (key, make) => { if (!painted.has(key)) painted.set(key, make()); return painted.get(key); };
+
 function makePageEdgeTexture(seed, paper) {
   const rand = mulberry32(seed);
   const canvas = document.createElement('canvas');
@@ -128,14 +131,22 @@ function makeClothTexture(color, seed) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, 256, 256);
+  const img = ctx.getImageData(0, 0, 256, 256);
+  const px = img.data;
   for (let y = 0; y < 256; y++) {
     for (let x = 0; x < 256; x++) {
       if ((x + y) % 2 === 0) continue;
       const n = rand();
-      ctx.fillStyle = n > 0.5 ? `rgba(255,255,255,${0.03 + n * 0.05})` : `rgba(0,0,0,${0.04 + n * 0.06})`;
-      ctx.fillRect(x, y, 1, 1);
+      const light = n > 0.5;
+      const a = light ? 0.03 + n * 0.05 : 0.04 + n * 0.06;
+      const target = light ? 255 : 0;
+      const i = (y * 256 + x) * 4;
+      px[i] += (target - px[i]) * a;
+      px[i + 1] += (target - px[i + 1]) * a;
+      px[i + 2] += (target - px[i + 2]) * a;
     }
   }
+  ctx.putImageData(img, 0, 0);
   for (let i = 0; i < 40; i++) {
     ctx.strokeStyle = `rgba(255,255,255,${0.03 + rand() * 0.04})`;
     ctx.beginPath();
@@ -212,9 +223,10 @@ function buildBook(book, spec, index, loader) {
   const pagesH = h - 0.045;
   const pagesD = Math.max(0.08, d - 0.05);
   const cloth = book.spine || '#3a2a22';
-  const clothMap = makeClothTexture(cloth, index * 19 + 3);
-  const pageEdge = makePageEdgeTexture(index * 47 + 11, paper);
-  const pageTop = makePageTopTexture(index * 31 + 5, paper);
+  const look = index % 5;
+  const clothMap = once(`cloth|${cloth}|${look}`, () => makeClothTexture(cloth, look * 19 + 3));
+  const pageEdge = once(`edge|${paper}|${look}`, () => makePageEdgeTexture(look * 47 + 11, paper));
+  const pageTop = once(`top|${paper}|${look}`, () => makePageTopTexture(look * 31 + 5, paper));
   const paperMat = new THREE.MeshStandardMaterial({ color: paper, roughness: 0.94, metalness: 0 });
   const edgeMat = new THREE.MeshStandardMaterial({ map: pageEdge, roughness: 0.9, metalness: 0 });
   const topMat = new THREE.MeshStandardMaterial({ map: pageTop, roughness: 0.92, metalness: 0 });
@@ -333,7 +345,10 @@ function rowSpan(items, gap) {
  * @param {HTMLElement} host
  * @param {{ books: object[], slugOf: (book: object) => string, onOpen: (book: object) => void }} options
  */
-export function initBookshelf3D(host, { books, slugOf, onOpen }) {
+// `bookPx`: a fixed height for the tallest book (a smaller, in-page shelf whose height follows its books);
+// `edge`: how far in from the left the books start
+export function initBookshelf3D(host, { books, slugOf, onOpen, bookPx = 0, edge = 32, flush = false, fillWidth = false, bleed = 0, noEnter = false }) {
+  let curBleed = 0, fillScale = 1, refits = 0;
   const stage = host.querySelector('[data-shelf-stage]') || host;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -418,7 +433,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
       mesh.userData.group = groupIndex;
       mesh.userData.slot = slot;
       mesh.userData.age = 0;
-      mesh.userData.enter = reduce ? 1 : 0;
+      mesh.userData.enter = reduce || noEnter ? 1 : 0;
       mesh.userData.enterDelay = groupIndex * 0.06 + slot * 0.025;
       // every book slides in from the right, turned a little, and settles into its place
       mesh.userData.enterFrom = {
@@ -472,14 +487,15 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
     placeRow(left, -topSpan / 2 + leftSpan / 2, 0.15, 0);
     placeRow(right, topSpan / 2 - rightSpan / 2, 0.15, 1);
     const tallest = Math.max(...prepared.map((item) => item.spec.h), 2.4);
-    placeRow(below, -topSpan / 2 + rowSpan(below, gap) / 2, 0.15 - tallest - 0.62, 2);
+    placeRow(below, -topSpan / 2 + rowSpan(below, gap) / 2, 0.15 - tallest - 1.05, 2);
     built = true;
     size();
   }
 
   // never wait long: a cover that hasn't loaded yet uses the usual book shape
-  const quick = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r(0.66), 120))]);
-  Promise.all(books.map((book) => quick(measureCover(book.coverArt)))).then((aspects) => {
+  // (a book can also state its cover's shape with `coverAspect`, width / height)
+  const quick = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r(0.66), 900))]);
+  Promise.all(books.map((book) => book.coverAspect || quick(measureCover(book.coverArt)))).then((aspects) => {
     if (!alive) return;
     build(aspects);
   });
@@ -496,8 +512,14 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
   const camTarget = { x: 0, y: 0 };
 
   function size() {
+    // `bleed` may be a function: it sets how far the canvas reaches past the column and returns that
+    if (stage.clientWidth) curBleed = typeof bleed === 'function' ? bleed(stage) : bleed;
+    // hidden (its page was swapped out): keep the last layout instead of refitting to nothing
+    if (!stage.clientWidth || !stage.isConnected || !stage.getClientRects().length) return;
     const width = Math.max(1, stage.clientWidth || window.innerWidth);
-    const height = Math.max(1, stage.clientHeight || window.innerHeight);
+    // `bleed`: extra canvas on both sides, so a book pulled out on hover isn't cut off
+    const fitW = width - curBleed * 2;
+    const height = bookPx ? 1 : Math.max(1, stage.clientHeight || window.innerHeight);
     if (!roots.length) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
@@ -530,9 +552,12 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
     // Match the earlier single-row shelf, where a standing book filled most of the view.
     // Width is free to grow past the stage; the groups stay at that book size.
     // shrink a little (never below 78%) so both top groups fit the width without scrolling
-    const tallPPU = (height * 0.5) / tallest;
+    const tallPPU = bookPx ? bookPx / tallest : (height * 0.5) / tallest;
     const fitPPU = width / (bounds.x + 2.6);
-    const pixelsPerUnit = Math.min(tallPPU, Math.max(tallPPU * 0.4, fitPPU));
+    // a fixed book size (the in-page shelf) stays that size rather than shrinking to the width
+    // `fillWidth`: the books span the stage's full width
+    const pixelsPerUnit = fillWidth ? (fitW / (bounds.x + 0.35)) * fillScale
+      : bookPx ? tallPPU : Math.min(tallPPU, Math.max(tallPPU * 0.4, fitPPU));
     const pad = 1.2;
     const cssW = Math.max(width, Math.ceil((bounds.x + pad * 2) * pixelsPerUnit));
     let cssH = Math.max(height, Math.ceil((bounds.y + pad * 2) * pixelsPerUnit));
@@ -566,7 +591,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
       };
       let corners = projectCorners();
       const topPx = Math.min(...corners.map((corner) => corner.y));
-      const lift = (topPx - 44) / Math.max(1, pixelsPerUnit);
+      const lift = (topPx - (bookPx ? 34 : 72)) / Math.max(1, pixelsPerUnit);
       camera.position.y -= lift;
       const lookY = center.y - lift;
       camera.lookAt(center.x, lookY, center.z);
@@ -611,7 +636,9 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
       return min;
     };
     const openRoom = Math.max(...roots.map((root) => root.userData.spec.d)) * 0.55 * pixelsPerUnit;
-    const slide = (leftmost() - 32 - openRoom) / pixelsPerUnit;
+    // with `bleed`, the books are centred in the canvas (and so in the column); otherwise left-aligned
+    const slide = bleed ? ((leftmost() + visibleRight(cssW)) / 2 - width / 2) / pixelsPerUnit
+      : (leftmost() - edge - (flush ? 0 : openRoom)) / pixelsPerUnit;
     if (slide > 0) {
       camera.position.x += slide;
       camera.userData.base.x += slide;
@@ -622,6 +649,90 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
     stage.scrollLeft = 0;
     stage.scrollTop = 0;
     stage.dataset.shelfTop = String(Math.round(minY));
+    if (fillWidth && refits < 3) {
+      // the books as seen from the front are narrower than their box: scale until they span the width
+      const span = visibleRight(cssW) - leftmost();
+      if (span > 0 && Math.abs(fitW / span - 1) > 0.015) {
+        // clamp, so one bad measurement (a canvas mid-resize) can't blow the books up
+        fillScale = Math.min(2, Math.max(0.5, fillScale * fitW / span));
+        refits += 1;
+        size();
+        return;
+      }
+    }
+    refits = 0;
+    placeLabels(cssW, cssH);
+  }
+  function visibleRight(cssWidth) {
+    let max = -Infinity;
+    const v = new THREE.Vector3();
+    // measure against the width just laid out, not the canvas's on-screen width (0 while hidden)
+    const w = cssWidth || renderer.domElement.clientWidth || 1;
+    roots.forEach((root) => {
+      const home = root.userData.home;
+      const keep = [root.position.clone(), root.rotation.clone(), root.scale.clone()];
+      root.position.set(home.x, home.y, home.z);
+      root.rotation.set(0, home.yaw, home.lean);
+      root.scale.setScalar(1);
+      root.updateMatrixWorld(true);
+      root.traverse((node) => {
+        const pos = node.isMesh && node.geometry?.attributes?.position;
+        if (!pos || node.material?.transparent) return;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld).project(camera);
+          max = Math.max(max, (v.x * 0.5 + 0.5) * w);
+        }
+      });
+      root.position.copy(keep[0]); root.rotation.copy(keep[1]); root.scale.copy(keep[2]);
+      root.updateMatrixWorld(true);
+    });
+    return max;
+  }
+
+  // a small heading above each group of books, placed where that group lands on screen
+  const groupNames = ['Now Reading', 'Finished', 'On my Shelf'];
+  const labels = groupNames.map((name, g) => {
+    const el = document.createElement('h2');
+    el.className = 'shelf-label';
+    el.textContent = name;
+    el.style.setProperty('--d', `${g * 0.06 + 0.1}s`);
+    el.hidden = true;
+    stage.appendChild(el);
+    return el;
+  });
+  function placeLabels(cssW, viewH) {
+    camera.updateMatrixWorld(true);
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    const v = new THREE.Vector3();
+    const offX = renderer.domElement.offsetLeft, offY = renderer.domElement.offsetTop;
+    labels.forEach((el, g) => {
+      const members = roots.filter((root) => root.userData.group === g);
+      if (!members.length) { el.hidden = true; return; }
+      let minX = Infinity, minY = Infinity;
+      members.forEach((root) => {
+        const { home } = root.userData;
+        const keep = [root.position.clone(), root.rotation.clone(), root.scale.clone()];
+        root.position.set(home.x, home.y, home.z);
+        root.rotation.set(0, home.yaw, home.lean);
+        root.scale.setScalar(1);
+        root.updateMatrixWorld(true);
+        root.traverse((node) => {
+          const pos = node.isMesh && node.geometry?.attributes?.position;
+          if (!pos || node.material?.transparent) return;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld).project(camera);
+            minX = Math.min(minX, (v.x * 0.5 + 0.5) * cssW);
+            minY = Math.min(minY, (-v.y * 0.5 + 0.5) * viewH);
+          }
+        });
+        root.position.copy(keep[0]); root.rotation.copy(keep[1]); root.scale.copy(keep[2]);
+        root.updateMatrixWorld(true);
+      });
+      el.hidden = false;
+      // headings never sit left of the shelf's edge, so they line up with the page's other headings
+      el.style.left = `${Math.max(curBleed, Math.round(offX + minX + (flush && !bleed ? 28 : 0)))}px`;
+      el.style.top = `${Math.round(offY + minY - 30)}px`;
+    });
   }
 
   function coverRect(root) {
@@ -838,7 +949,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
   size();
   frame = requestAnimationFrame(tick);
 
-  return () => {
+  const dispose = () => {
     alive = false;
     cancelAnimationFrame(frame);
     ro.disconnect();
@@ -853,5 +964,22 @@ export function initBookshelf3D(host, { books, slugOf, onOpen }) {
     shadowMap.dispose();
     renderer.dispose();
     renderer.domElement.remove();
+    labels.forEach((el) => el.remove());
   };
+  // a shelf built ahead of time stops drawing while it's out of sight, then picks up where it was,
+  // with the books sliding in again
+  let paused = false;
+  dispose.pause = () => { if (paused || !alive) return; paused = true; cancelAnimationFrame(frame); };
+  dispose.resume = () => {
+    if (!paused || !alive) return;
+    paused = false;
+    if (!noEnter) {
+      roots.forEach((root) => { root.userData.age = 0; root.userData.enter = reduce ? 1 : 0; });
+      labels.forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+    }
+    size();
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  };
+  return dispose;
 }

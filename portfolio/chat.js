@@ -1,4 +1,4 @@
-// The "Ask my AI" chat: sends the conversation to /api/chat, which answers from about-me.md.
+// The "jesseGPT" chat: sends the conversation to /api/chat, which answers from about-me.md.
 
 export async function ask(question, history = []) {
   const messages = [...history, { role: 'user', text: question }];
