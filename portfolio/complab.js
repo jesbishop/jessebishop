@@ -100,6 +100,24 @@ export const store = {
   get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } },
 };
+// places a component link can be shared to: [id, label, icon]
+const SHARE_TARGETS = [
+  ['x', 'Share on X', 'tag'],
+  ['linkedin', 'Share on LinkedIn', 'work'],
+  ['facebook', 'Share on Facebook', 'thumb_up'],
+  ['reddit', 'Share on Reddit', 'forum'],
+  ['email', 'Send by email', 'mail'],
+];
+const shareURL = (id, url, title) => {
+  const u = encodeURIComponent(url), t = encodeURIComponent(title);
+  return {
+    x: `https://x.com/intent/post?url=${u}&text=${t}`,
+    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
+    reddit: `https://www.reddit.com/submit?url=${u}&title=${t}`,
+    email: `mailto:?subject=${t}&body=${u}`,
+  }[id];
+};
 // favourites are the one thing kept between visits
 const keep = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -288,7 +306,13 @@ export function mountLab(section, spec) {
         </div>
         <div class="cl-tool-group" aria-label="Save and share">
           <button type="button" data-act="favorite" aria-label="Favorite component" title="Favorite" aria-pressed="false">${ic('favorite')}</button>
-          <button type="button" data-act="share" aria-label="Copy link to component" title="Copy link">${ic('share')}</button>
+          <span class="cl-share"><button type="button" data-share-toggle aria-label="Share component" title="Share" aria-expanded="false">${ic('share')}</button>
+            <div class="cl-menu cl-share-menu" hidden>
+              <p>Share</p>
+              <button type="button" data-act="share">${ic('link')}Copy link</button>
+              ${SHARE_TARGETS.map(([id, label, glyph]) => `<button type="button" data-share="${id}">${ic(glyph)}${label}</button>`).join('')}
+              <button type="button" data-share="native" hidden>${ic('ios_share')}More options</button>
+            </div></span>
         </div>` : ''}
         <div class="cl-copy"><button type="button" class="cl-btn cl-more" aria-expanded="false">${ic('content_copy')}<span class="cl-copy-label">Copy for AI</span>${ic('expand_more')}</button>
           <div class="cl-menu" hidden>
@@ -390,11 +414,31 @@ export function mountLab(section, spec) {
   });
 
   // ---- Copy for AI / code / file ----
-  const menu = $('.cl-menu');
+  const menu = $('.cl-copy .cl-menu');
   const menuToggle = $('.cl-more');
   const favorite = $('[data-act="favorite"]');
   const favoriteKey = `lab-favorite-${meta.id}`;
   favorite?.setAttribute('aria-pressed', !!keep.get(favoriteKey));
+  const shareWrap = $('.cl-share'), shareMenu = $('.cl-share-menu'), shareToggle = $('[data-share-toggle]');
+  if (shareWrap) {
+    const setShare = (open) => { shareMenu.hidden = !open; shareToggle.setAttribute('aria-expanded', open); };
+    const native = shareMenu.querySelector('[data-share="native"]');
+    if (navigator.share) native.hidden = false;
+    shareToggle.addEventListener('click', () => setShare(shareMenu.hidden));
+    document.addEventListener('click', (e) => { if (!shareWrap.contains(e.target)) setShare(false); });
+    section.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !shareMenu.hidden) { setShare(false); shareToggle.focus(); } });
+    shareMenu.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-share]');
+      if (b) {
+        const url = new URL(`#/components/${meta.id}`, location.href).href, title = `${meta.name} by Jesse Bishop`;
+        setShare(false);
+        if (b.dataset.share === 'native') { try { await navigator.share({ title, url }); } catch { /* closed */ } return; }
+        window.open(shareURL(b.dataset.share, url, title), '_blank', 'noopener,width=640,height=600');
+        return;
+      }
+      if (e.target.closest('[data-act="share"]')) setTimeout(() => setShare(false), 0);
+    });
+  }
   function setMenu(open) {
     menu.hidden = !open;
     menuToggle.setAttribute('aria-expanded', open);
@@ -442,6 +486,7 @@ export function mountLab(section, spec) {
       const next = favorite.getAttribute('aria-pressed') !== 'true';
       favorite.setAttribute('aria-pressed', next);
       keep.set(favoriteKey, next);
+      dispatchEvent(new CustomEvent('lab-favorite', { detail: { id: meta.id, on: next } }));
       return;
     }
     if (action === 'save-file') {

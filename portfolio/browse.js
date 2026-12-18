@@ -6,7 +6,9 @@ import { playDitherWave } from './ditherWave.js';
 import { gsap } from './vendor/gsap.js';
 export { playDitherWave };
 
-const CATEGORIES = ['All Components', ...new Set(COMPONENTS.map((c) => c.category))];
+const CATEGORIES = ['All Components', 'Favorites', ...new Set(COMPONENTS.map((c) => c.category))];
+// hearted components (set on a component's page, kept in localStorage)
+const isFav = (id) => { try { return JSON.parse(localStorage.getItem(`lab-favorite-${id}`)) === true; } catch { return false; } };
 const SORTS = ['Newest', 'Oldest', 'A to Z'];
 
 // connecting a visitor's own agent to the library's MCP server (/mcp on this site)
@@ -166,10 +168,13 @@ export function initBrowse(section, { cardHTML, fill }) {
 
   function render() {
     const q = input.value.trim().toLowerCase();
-    let list = COMPONENTS.filter((c) => (cat.value === CATEGORIES[0] || c.category === cat.value) && (!q || `${c.name} ${c.category} ${c.desc}`.toLowerCase().includes(q)));
+    let list = COMPONENTS.filter((c) => (cat.value === CATEGORIES[0] || (cat.value === 'Favorites' ? isFav(c.id) : c.category === cat.value)) && (!q || `${c.name} ${c.category} ${c.desc}`.toLowerCase().includes(q)));
     list = list.slice().sort(sort.value === 'A to Z' ? (a, b) => a.name.localeCompare(b.name) : sort.value === 'Oldest' ? (a, b) => a.added.localeCompare(b.added) : (a, b) => b.added.localeCompare(a.added));
+    // favourites always come first, in the chosen order
+    list = [...list.filter((c) => isFav(c.id)), ...list.filter((c) => !isFav(c.id))];
     clear.hidden = !q;
     const filtered = !!q || cat.value !== CATEGORIES[0];
+    empty.textContent = cat.value === 'Favorites' && !list.length ? 'No favorites yet. Tap the heart on a component to add it here.' : 'Nothing matches that. Try another word or category.';
     count.textContent = filtered ? `${list.length} component${list.length === 1 ? '' : 's'} found` : `${list.length} components`;
     grid.innerHTML = list.map(cardHTML).join('');
     cards = [...grid.children]; cols = 0;
@@ -189,6 +194,7 @@ export function initBrowse(section, { cardHTML, fill }) {
     grid.replaceChildren(...lanes);
   }
   new ResizeObserver(() => { if (section.isConnected) layout(); }).observe(grid);
+  addEventListener('lab-favorite', () => render());
   let t;
   input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 80); });
   function clearQuery() { clearTimeout(t); input.value = ''; render(); input.focus(); }

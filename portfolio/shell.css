@@ -2496,3 +2496,15 @@ video::-webkit-media-controls-picture-in-picture-button { display: none !importa
 /* the fourth clip's offset follows the pile's width (margin % is width-based), not its height */
 .pp-clip-4 { top: 0; margin-top: 19%; }
 
+
+/* favourite: a plain red heart when on, no pressed background */
+.cl-tool-group > button[data-act="favorite"][aria-pressed="true"] { background: transparent; border-color: transparent; box-shadow: none; color: #ef4444; }
+.cl-tool-group > button[data-act="favorite"][aria-pressed="true"]:hover { color: #dc2626; }
+/* share: a small menu of places to send the link, like the Copy for AI menu */
+.cl-share { position: relative; display: inline-flex; }
+.cl-share > button { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--s-muted); cursor: pointer; }
+.cl-share > button:hover, .cl-share > button[aria-expanded="true"] { color: var(--s-fg); }
+.cl-share > button .msr { font-size: 16px; }
+.cl-share-menu { right: 0; left: auto; top: calc(100% + 8px); min-width: 200px; z-index: 30; }
+/* the chat panel's title always in the body font, never the caps display face */
+.pop-head #chat-title, #chat-title { font: 600 14px var(--font-body) !important; text-transform: none !important; letter-spacing: 0 !important; }
