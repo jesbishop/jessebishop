@@ -12,6 +12,8 @@ const REMOVED = new Set([
   'warm-tooltip', 'swipe-toast', 'code-slots', 'swipe-row', 'voice-pill', 'jelly-radio', 'rubber-segment',
   'wake-slider', 'glide-select', 'square-switch', 'bell-toggle', 'slosh-gauge', 'scrub-field', 'water-slider',
   'comet-dial', 'sling-button', 'hold-button', 'pulse-heart', 'slide-commit', 'prompt-bar', 'call-chip', 'folder-float', 'shredder', 'branched-menu',
+  'fuse-button', 'dodge-field', 'lattice-loader', 'status-mark', 'thought-line', 'refine-frame', 'flip-card', 'tear-ticket', 'gradient-ascii',
+  'quilt-cursor', 'ink-cursor', 'neon-cursor', 'collage-globe', 'letter-crumple', 'letter-envelope', 'welcome-card', 'card-deck',
 ]);
 export const KIT = [...CHOICE, ...SLIDERS, ...BUTTONS, ...AGENT, ...FEEDBACK, ...MEDIA].filter((d) => !REMOVED.has(d.id));
 export const KIT_IDS = KIT.map((d) => d.id);

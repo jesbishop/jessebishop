@@ -4,13 +4,9 @@
 //   ?s=<base64url JSON>      settings tuned on the site, baked in as the component's defaults
 import { KIT } from './portfolio/kit/index.js';
 import { specFromDef, registryItem, registryIndex, decodeSettings } from './portfolio/kit/react.js';
-import { popoutReactSpec } from './portfolio/popout.js';
 import { flamingReactSpec } from './portfolio/flaming.js';
-import { crosshairReactSpec } from './portfolio/crosshair.js';
 
 const SPECS = {
-  crosshair: crosshairReactSpec,
-  'radial-pop-out': popoutReactSpec,
   'flaming-dollar': flamingReactSpec,
   ...Object.fromEntries(KIT.map((d) => [d.id, (s, origin) => specFromDef(d, s, origin)])),
 };

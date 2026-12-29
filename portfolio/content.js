@@ -23,140 +23,30 @@ export const profile = {
 
 // `blurb` is the one-line description under each title; add `url` to give the project page a link button.
 // `image` is the picture that follows the cursor when you hover the project (e.g. 'portfolio/keepr.jpg');
-// `video` plays muted in that hover card instead of `image` when set.
+// `video` plays muted in that hover card instead of `image` when set;
+// `poster` is that video's first frame, shown until the video has loaded.
+// `videoRatio` shapes the hover card and the project page's frame to the video when it isn't 16 / 9, so its edges aren't cut off.
+// `videoIcon` is a picture shown in the top right corner of the project page's video while you hover it.
+// `sectionPill: true` shows the current section and how far down you are at the bottom of the project page.
 // without one, a cover is made from `tint` and `logo`.
 // `wordmark` (an image with a transparent background) turns the `url` button into the project's
 // name drawn in its own lettering, in the page's text colour.
 // Projects with `about` open a project page in a glass panel; the rest open their `url`.
+// Projects that aren't public yet live in content.private.js. That file stays on this computer (git and
+// the live site never get it) and only loads on localhost; http://127.0.0.1:5180 shows the public version.
+const drafts = location.hostname === 'localhost' ? await import('./content.private.js').catch(() => null) : null;
 export const projects = [
-  { title: 'Scobe', blurb: 'Live browsers, your design system and prototypes that move.', icon: 'shield', tint: ['#7fb2d6', '#3a3a7a'], logo: 'portfolio/scobe-stroke.png', image: 'portfolio/scobe-logo.png', video: 'portfolio/videos/scobe-hero.mp4', wordmark: 'portfolio/scobe-wordmark.webp', github: 'https://github.com/jesbishop',
-    role: 'Founder', status: 'Coming soon', years: '2026 – now', location: 'Remote', url: '',
-    // Case study v2: broken up, with clip piles between sections. v1 is in versions/content.scobe-v1.js
+  ...(drafts?.projectsFirst || []),
+  { title: 'Brand Dome', blurb: 'Bring in any brand, change it, and mix it into a new one.', icon: 'palette', tint: ['#f2b86b', '#7a3f1d'], logo: 'portfolio/brand-dome-icon.png?v=2', video: 'portfolio/videos/brand-dome-hero.mp4', poster: 'portfolio/videos/brand-dome-hero.jpg', videoRatio: '1920 / 1016', videoIcon: 'portfolio/brand-dome-icon-plain.png', github: 'https://github.com/jesbishop',
+    role: 'Founder', status: 'Coming soon', years: '2026 – now', location: 'Remote', url: 'https://branddome.jessebishop.me',
     about: [
-      "I was experimenting with Paper's snapshot feature one day and thought it would be useful to have several live browsers right on the canvas. I could snapshot a product at different screen sizes and look at it in inspect mode: grab a menu or a card from the mobile view, and check its spacing. The trouble was that Paper's snapshot only worked on the desktop view, so I couldn't use it to optimise for mobile. And whenever I wanted to draw or use the pen tool, I had to switch over to Figma. That's where I started brainstorming a canvas of my own."
-    ],
-    story: [
-      {
-        "clips": [
-          {
-            "src": "portfolio/videos/scobe-canvas.mp4",
-            "caption": "Live browsers at different screen sizes, side by side on the canvas."
-          },
-          {
-            "src": "portfolio/videos/scobe-snapshot.mp4",
-            "caption": "Snapshot turns a live page (or a mobile menu) into layers I can edit."
-          },
-          {
-            "src": "portfolio/videos/placeholder-2.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          }
-        ]
-      },
-      {
-        "heading": "Bring your codebase onto the canvas",
-        "paragraphs": [
-          "Scobe is a mix of Figma, Paper and Dessn in one canvas. You can open it and start designing like you would in Figma. Or you can bring in your codebase from GitHub, GitLab or a local folder, and Scobe brings in live pages of your product for you to edit. It also pulls in your product's elements (buttons, navigation bars) and its tokens for colour, spacing and effects like drop shadows, laid out on the canvas as if you'd built them in Figma, so you can edit them and keep everything in sync.",
-          "Dev mode is built in too: copy prompts for your agent, grab or inspect code layers, and check spacing. Live browsers are different from your repository pages. A live browser lets you go anywhere on the internet: scroll any site, snapshot its elements, or inspect another product and pull its style guide for inspiration. Your repository pages are where you design, as interactive prototypes built from your own product.",
-          ""
-        ]
-      },
-      {
-        "clips": [
-          {
-            "src": "portfolio/videos/scobe-lumen.mp4",
-            "caption": "My codebase's tokens and elements, brought onto the canvas."
-          },
-          {
-            "src": "portfolio/videos/scobe-atelier.mp4",
-            "caption": "An agent building a clickable prototype, not a static mockup."
-          },
-          {
-            "src": "portfolio/videos/placeholder-1.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          }
-        ]
-      },
-      {
-        "heading": "Prototypes that actually move",
-        "paragraphs": [
-          "The design system side is especially useful for small teams who want their codebase and design system to stay in sync.",
-          "When you build pages with an agent in Scobe, you get clickable prototypes, not static mockups. That means you can build real animations and micro-interactions on your live product, and explore several design directions side by side. Imagine seeing working animations and comparing them next to each other. You can do that in Scobe."
-        ]
-      },
-      {
-        "heading": "Browser first, the second time",
-        "paragraphs": [
-          "The hardest part was the live browsers. After one day I threw away the first build: it wouldn't let me add the browser features I wanted, like snapshot, and the browsers lagged badly. So I started over with a browser-first approach before building any canvas, and it worked perfectly."
-        ]
-      },
-      {
-        "clips": [
-          {
-            "src": "portfolio/videos/placeholder-1.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          },
-          {
-            "src": "portfolio/videos/placeholder-2.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          },
-          {
-            "src": "portfolio/videos/placeholder-3.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          }
-        ]
-      },
-      {
-        "paragraphs": [
-          "I built it mainly with Claude Code, switching between models along the way. The second build started as a small app that could hold several browsers and show them in inspect mode, and I made sure I could view them at different screen sizes. Then I had Claude build an HTML/CSS canvas the browsers could sit on, and I filled out the canvas from there: text, shapes, flexbox (auto) layout and colour. Once the canvas was in a good place I built snapshot and inspect, and kept working on the canvas alongside them so snapshots stayed in sync with it. It wasn't as hard as you might think, but it took a lot of time to get right. At one point I was using Scobe to build Scobe, mostly through the snapshot feature."
-        ]
-      },
-      {
-        "heading": "From canvas to codebase",
-        "paragraphs": [
-          "Next came the pen tool, drawing, shaders and more, then tokens for colour, spacing and typography, set up the way they work in Figma. After that I built the feature for bringing a repository onto the canvas. I wanted it to feel like Dessn, but to bring in all the spacing and colour tokens along with the elements.",
-          "I chose not to make those elements real components. I wanted you to be able to bring the repo in again at any time and pull the latest code onto the canvas. Scobe is built for starting fresh with an up-to-date design system from your codebase, not for keeping a design system documented. That's what makes it different from Figma."
-        ]
-      },
-      {
-        "clips": [
-          {
-            "src": "portfolio/videos/placeholder-1.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          },
-          {
-            "src": "portfolio/videos/placeholder-2.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          },
-          {
-            "src": "portfolio/videos/placeholder-3.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          },
-          {
-            "src": "portfolio/videos/placeholder-4.mp4",
-            "caption": "Placeholder clip. Swap in a recording and a one-line caption."
-          }
-        ]
-      },
-      {
-        "paragraphs": [
-          "Once live repository pages had a proper flow, I connected agents so they could build prototypes on the canvas. I wanted it to feel like building on the live repository, so you're making animations on the canvas and not just static mockups."
-        ]
-      },
-      {
-        "heading": "Keeping it simple",
-        "paragraphs": [
-          "I'll keep improving the repository feature so it picks things up faster and more accurately. After that, I plan to stop adding to Scobe. I want to keep it simple and show the features that really matter. I'm not trying to be the next Paper or Dessn. Scobe was a great way to explore different directions for how a canvas could work. Scobe is completely open source, so anyone can explore it and build on it. I'd love to see what people make with it, and maybe even help clean it up."
-        ]
-      }
-    ] },
-  { title: 'Calliper', blurb: 'See any product online as a 3D model.', icon: 'straighten', tint: ['#ffffff', '#111111'], place: 'caliper', logo: 'portfolio/caliper-stroke.png', video: 'portfolio/calliper-hover.mp4', github: 'https://github.com/jesbishop/calliper',
-    role: 'Founder', status: 'Coming soon', years: '2025 – now', location: 'Remote', url: '/calliper',
-    about: [
-      "Christmas is coming up fast, and a lot of people are doing their shopping online. Pictures don't always do a product justice. It's hard to tell what a desk, a TV stand or even a camera really looks like, or how it compares to the one next to it. Seeing products in their real form, side by side, makes that so much easier. That's why I built Calliper.",
-      "Paste a product page or upload a few photos, confirm the measurements, and Calliper builds a 3D model of the product that you can spin around in a studio view. It's for anyone who wants to see a product as it really is before they buy it.",
-      "It was a quick build for my own use, but it's free for anyone to use however they like."
+      "Brand Dome brings in any brand from a link. Paste a URL and it pulls out the brand's whole system: logos, colours, fonts, type scale, icons, imagery and voice, along with guidelines for using them. Instead of screenshots, colour pickers and guessing at fonts, you get one place where you can see how the brand actually fits together.",
+      "Every part of it can be changed. You can swap a typeface, adjust the palette or rework the voice until it fits what you're making. You can also mix any number of brands together, taking pieces from each to build a new brand system and then editing that too.",
+      "When the brand is ready, you hand it to your coding agent, so it builds with your real fonts, colours and guidelines instead of generic defaults. When the agent is done, it brings the work back into Brand Dome, so the brand and what's built with it stay together.",
+      "Brand Dome is still in progress, and more updates are on the way.",
     ],
     story: [] },
+  ...(drafts?.projectsLast || []),
 ];
 
 export const writing = [
@@ -164,6 +54,31 @@ export const writing = [
   { title: 'Why small interactions matter', year: '2025', excerpt: 'A placeholder post. Swap in your own writing in portfolio/content.js.' },
   { title: 'Notes on design tools', year: '2025', excerpt: 'Another placeholder entry with a short excerpt to show how the list reads.' },
 ];
+
+// The three books suggested at the bottom of each book's page, by `slug`; all of them are on the shelf.
+export const moreBooks = {
+  'the-user-illusion': ['psychology-for-dummies', 'innsaei', 'the-seven-mysteries-of-life'],
+  'the-design-of-everyday-things': ['the-user-illusion', 'leonardo-da-vinci', 'range'],
+  'democracy-for-realists': ['lincoln', 'sapiens', 'benjamin-franklin'],
+  'lincoln': ['benjamin-franklin', 'democracy-for-realists', 'leonardo-da-vinci'],
+  'astrophysics-for-people-in-a-hurry': ['the-seven-mysteries-of-life', 'sapiens', 'the-user-illusion'],
+  'psychology-for-dummies': ['the-user-illusion', 'quiet', 'mans-search-for-meaning'],
+  'the-psychology-of-money': ['atomic-habits', 'range', 'psychology-for-dummies'],
+  'atomic-habits': ['the-psychology-of-money', 'range', 'meditations'],
+  'sapiens': ['the-seven-mysteries-of-life', 'astrophysics-for-people-in-a-hurry', 'democracy-for-realists'],
+  'mans-search-for-meaning': ['meditations', 'innsaei', 'quiet'],
+  'meditations': ['mans-search-for-meaning', 'atomic-habits', 'innsaei'],
+  'quiet': ['psychology-for-dummies', 'innsaei', 'range'],
+  'range': ['leonardo-da-vinci', 'atomic-habits', 'quiet'],
+  'the-seven-mysteries-of-life': ['astrophysics-for-people-in-a-hurry', 'sapiens', 'the-user-illusion'],
+  'innsaei': ['quiet', 'mans-search-for-meaning', 'the-user-illusion'],
+  'benjamin-franklin': ['leonardo-da-vinci', 'lincoln', 'range'],
+  'leonardo-da-vinci': ['benjamin-franklin', 'edgar-payne-the-scenic-journey', 'range'],
+  'the-lord-of-the-rings': ['the-hobbit', 'the-silmarillion', 'the-seven-mysteries-of-life'],
+  'the-hobbit': ['the-lord-of-the-rings', 'the-silmarillion', 'edgar-payne-the-scenic-journey'],
+  'the-silmarillion': ['the-lord-of-the-rings', 'the-hobbit', 'sapiens'],
+  'edgar-payne-the-scenic-journey': ['leonardo-da-vinci', 'the-seven-mysteries-of-life', 'innsaei'],
+};
 
 // Books on the shelf. Spines sit side by side; hover reveals the front cover; click opens the page.
 // `coverArt` is the front cover; `spineArt` is the photographed/printed spine side.
@@ -533,20 +448,28 @@ export const books = [
   },
 ];
 
-// Sample gallery photos. Use the dimensions of the local image file.
+// Random Gallery: the project videos and clips. Five show at a time, so keep at least ten here
+// for "Random" to bring in a completely new set. Add project: '#/scobe' and x: 'https://x.com/...' to a video to give
+// its View Project and X buttons somewhere to go.
 export const gallery = [
-  { src: 'portfolio/gallery/1015.jpg', width: 700, height: 920, credit: 'Alexey Topolyanskiy', url: 'https://unsplash.com/photos/-oWyJoSqBRM' },
-  { src: 'portfolio/gallery/1011.jpg', width: 700, height: 820, credit: 'Roberto Nickson', url: 'https://unsplash.com/photos/7BjmDICVloE' },
-  { src: 'portfolio/gallery/1016.jpg', width: 780, height: 570, credit: 'Philippe Wuyts', url: 'https://unsplash.com/photos/_h7aBovKia4' },
-  { src: 'portfolio/gallery/1036.jpg', width: 760, height: 620, credit: 'Wolfgang Lutz', url: 'https://unsplash.com/photos/yOujaSETXlo' },
-  { src: 'portfolio/gallery/1043.jpg', width: 660, height: 850, credit: 'Christian Joudrey', url: 'https://unsplash.com/photos/mWRR1xj95hg' },
-  { src: 'portfolio/gallery/1056.jpg', width: 780, height: 530, credit: 'Susanne Feldt', url: 'https://unsplash.com/photos/SIoHky3TPeo' },
-  { src: 'portfolio/gallery/1018.jpg', width: 780, height: 560, credit: 'Andrew Ridley', url: 'https://unsplash.com/photos/Kt5hRENuotI' },
-  { src: 'portfolio/gallery/1039.jpg', width: 680, height: 890, credit: 'Andrew Coelho', url: 'https://unsplash.com/photos/VB-w_3dnyvI' },
-  { src: 'portfolio/gallery/1069.jpg', width: 740, height: 700, credit: 'Marat Gilyadzinov', url: 'https://unsplash.com/photos/wpTWYBll4_w' },
-  { src: 'portfolio/gallery/1019.jpg', width: 750, height: 555, credit: 'Patrick Fore', url: 'https://unsplash.com/photos/V6s1cmE39XM' },
-  { src: 'portfolio/gallery/1029.jpg', width: 690, height: 820, credit: 'freddie marriage', url: 'https://unsplash.com/photos/utwYoEu9SU8' },
-  { src: 'portfolio/gallery/1040.jpg', width: 790, height: 560, credit: 'Rachel Davis', url: 'https://unsplash.com/photos/tn2rBnvIl9I' },
+  { src: 'portfolio/videos/scobe-hero.mp4', poster: 'portfolio/videos/scobe-hero.jpg', width: 1920, height: 1080, label: 'Scobe demo' },
+  { src: 'portfolio/videos/brand-dome-hero.mp4', poster: 'portfolio/videos/brand-dome-hero.jpg', width: 1920, height: 1016, label: 'Brand Dome demo', project: '#/brand-dome', x: 'https://x.com/jessebishop_/status/2137773386176852031' },
+  { src: 'portfolio/videos/scobe-canvas.mp4', poster: 'portfolio/videos/scobe-canvas.jpg', width: 640, height: 360, label: 'Scobe canvas clip' },
+  { src: 'portfolio/videos/scobe-snapshot.mp4', poster: 'portfolio/videos/scobe-snapshot.jpg', width: 640, height: 360, label: 'Scobe snapshot clip' },
+  { src: 'portfolio/videos/scobe-lumen.mp4', poster: 'portfolio/videos/scobe-lumen.jpg', width: 640, height: 360, label: 'Lumen Field clip' },
+  { src: 'portfolio/videos/scobe-atelier.mp4', poster: 'portfolio/videos/scobe-atelier.jpg', width: 640, height: 360, label: 'Atelier North clip' },
+  { src: 'portfolio/videos/placeholder-1.mp4', poster: 'portfolio/videos/placeholder-1.jpg', width: 640, height: 360, label: 'Scobe clip 1' },
+  { src: 'portfolio/videos/placeholder-2.mp4', poster: 'portfolio/videos/placeholder-2.jpg', width: 640, height: 360, label: 'Scobe clip 2' },
+  { src: 'portfolio/videos/placeholder-3.mp4', poster: 'portfolio/videos/placeholder-3.jpg', width: 640, height: 360, label: 'Scobe clip 3' },
+  { src: 'portfolio/videos/placeholder-4.mp4', poster: 'portfolio/videos/placeholder-4.jpg', width: 640, height: 360, label: 'Scobe clip 4' },
+  ...(drafts?.gallery || []),
+];
+
+// The questions offered when jesseGPT opens. Each should have an answer in about-me.md.
+export const chatSuggestions = [
+  'How does Jesse use AI in his work?',
+  'What roles is Jesse looking for?',
+  'What could Jesse do for my team?',
 ];
 
 export const pages = [

@@ -1296,7 +1296,7 @@ function mountMediaCube(host, o) {
   };
 }
 
-const CUBE_FACES = { front: 'portfolio/calliper-hover.mp4', right: 'https://picsum.photos/id/1015/600/600', back: 'https://picsum.photos/id/1025/600/600', left: 'https://picsum.photos/id/1043/600/600', top: 'https://picsum.photos/id/1069/600/600', bottom: 'https://picsum.photos/id/1084/600/600' };
+const CUBE_FACES = { front: 'portfolio/videos/brand-dome-clip.mp4', right: 'https://picsum.photos/id/1015/600/600', back: 'https://picsum.photos/id/1025/600/600', left: 'https://picsum.photos/id/1043/600/600', top: 'https://picsum.photos/id/1069/600/600', bottom: 'https://picsum.photos/id/1084/600/600' };
 export const mediaCube = {
   id: 'media-cube', name: 'Media Cube', category: 'Media', added: '2026-12-13', ratio: '1 / 1',
   desc: 'A puzzle cube with a picture or video on each side. It turns slowly on its own; drag a sticker to twist its layer like a real cube.',
@@ -1595,7 +1595,7 @@ export const fringeText = {
 .fur-type input:focus { background: rgb(127 127 127 / .22); color: inherit; backdrop-filter: blur(6px); }
 .fur-type input:focus::placeholder { color: rgb(127 127 127 / .8); }`,
   mount: mountFringeText,
-  defaults: { text: 'fringe', font: 'bubble', scale: 1, puff: 1, grain: 1, fringe: 1, fringeLeft: '#ff4a3a', fringeMid: '#ffd34a', fringeRight: '#4a6bff', color: '#f2f8fc', shade: '#a9bfcc', shadow: true },
+  defaults: { text: 'fringe', font: 'bubble', scale: 1, puff: 0.45, grain: 1, fringe: 1, fringeLeft: '#ff4a3a', fringeMid: '#ffd34a', fringeRight: '#4a6bff', color: '#f2f8fc', shade: '#a9bfcc', shadow: true },
   controls: [
     ['font', 'Font', 'select', [['bubble', 'Bubble'], ['chunky', 'Chunky'], ['poster', 'Poster'], ['serif', 'Serif'], ['script', 'Script'], ['hand', 'Handwritten'], ['mono', 'Mono']]],
     ['scale', 'Size', 'range', 0.4, 1.4, 0.02, '×'], ['puff', 'Puff', 'range', 0, 2.5, 0.05, '×'], ['grain', 'Grain', 'range', 0, 3, 0.05, '×'], ['fringe', 'Fringe Width', 'range', 0, 3, 0.05, '×'],

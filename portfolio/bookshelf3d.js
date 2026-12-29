@@ -345,9 +345,10 @@ function rowSpan(items, gap) {
  * @param {HTMLElement} host
  * @param {{ books: object[], slugOf: (book: object) => string, onOpen: (book: object) => void }} options
  */
+// `onHover`: called with the book each time the mouse moves onto a different one;
 // `bookPx`: a fixed height for the tallest book (a smaller, in-page shelf whose height follows its books);
 // `edge`: how far in from the left the books start
-export function initBookshelf3D(host, { books, slugOf, onOpen, bookPx = 0, edge = 32, flush = false, fillWidth = false, bleed = 0, noEnter = false }) {
+export function initBookshelf3D(host, { books, slugOf, onOpen, onHover, bookPx = 0, edge = 32, flush = false, fillWidth = false, bleed = 0, noEnter = false, groupLabels = true }) {
   let curBleed = 0, fillScale = 1, refits = 0;
   const stage = host.querySelector('[data-shelf-stage]') || host;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -487,7 +488,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen, bookPx = 0, edge 
     placeRow(left, -topSpan / 2 + leftSpan / 2, 0.15, 0);
     placeRow(right, topSpan / 2 - rightSpan / 2, 0.15, 1);
     const tallest = Math.max(...prepared.map((item) => item.spec.h), 2.4);
-    placeRow(below, -topSpan / 2 + rowSpan(below, gap) / 2, 0.15 - tallest - 1.05, 2);
+    placeRow(below, -topSpan / 2 + rowSpan(below, gap) / 2, 0.15 - tallest - (groupLabels ? 1.05 : 0.75), 2); // the rows sit closer with no label between them
     built = true;
     size();
   }
@@ -690,7 +691,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen, bookPx = 0, edge 
   }
 
   // a small heading above each group of books, placed where that group lands on screen
-  const groupNames = ['Now Reading', 'Finished', 'On my Shelf'];
+  const groupNames = groupLabels ? ['Now Reading', 'Finished', 'On my Shelf'] : [];
   const labels = groupNames.map((name, g) => {
     const el = document.createElement('h2');
     el.className = 'shelf-label';
@@ -813,6 +814,7 @@ export function initBookshelf3D(host, { books, slugOf, onOpen, bookPx = 0, edge 
     const next = pick(event.clientX, event.clientY);
     if (next) {
       lastHit = { x: event.clientX, y: event.clientY };
+      if (next !== hovered && event.pointerType !== 'touch') onHover?.(next.userData.book);
       setHover(next);
       return;
     }

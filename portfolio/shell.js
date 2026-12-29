@@ -1,15 +1,17 @@
 // Portfolio shell: icon rail, full-page portfolio, and a resizable side drawer
 // for the AI chat (stub), search and project pages. Plus light/dark theme.
-import { profile, projects, gallery, pages, books } from './content.js?v=books3d68';
+import { profile, projects, gallery, pages, books, moreBooks, chatSuggestions } from './content.js?v=books3d97';
 import { ask } from './chat.js';
 import { initGlass } from './glass.js';
 import { initSidebarPane } from './glasspop.js';
-import { initHoverCard } from './hovercard.js';
+import { initHoverCard } from './hovercard.js?v=4';
+import { hoverSound } from './hoversound.js';
+import { mountSectionPill } from './sectionpill.js';
 import { playIntro } from './intro.js';
 import { initCardLab } from './cardlab.js';
 import { initCrosshairLab } from './crosshair.js';
 import { COMPONENTS, BUILDER, initBuilderLab, broadcastTheme, labs, pending, customThumb, customStage, escapeClose, store as labStore, ROBOT } from './complab.js';
-import { renderBrowse, initBrowse, mountAgentPill } from './browse.js';
+import { renderBrowse, initBrowse, mountAgentPill } from './browse.js?v=4';
 import { cardPreview, cardThumb } from './cardlab.js';
 import { initMenus } from './menu.js';
 import { crosshairPreview, crosshairThumb } from './crosshair.js';
@@ -19,7 +21,7 @@ import { KIT, kitDef } from './kit/index.js';
 import { initKitLab, kitPreview, kitThumb } from './kit/lab.js';
 import { sidebarComposer, initSidebarComposer } from './composer.js';
 import { gsap } from './vendor/gsap.js';
-import { initGallery } from './gallery.js';
+import { initGallery } from './gallery.js?v=6';
 import { initColorPicker } from './colorpick.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -56,7 +58,7 @@ function projThumb(p) {
 // or until there is one, a cover made from its colours and logo
 function projCover(p) {
   if (p.video) {
-    return `<video class="hc-video" src="${esc(p.video)}" muted loop playsinline preload="metadata" disablepictureinpicture></video>`;
+    return `<video class="hc-video" src="${esc(p.video)}"${p.poster ? ` poster="${esc(p.poster)}"` : ''} muted loop playsinline preload="metadata" disablepictureinpicture></video>`;
   }
   if (p.image) return `<img src="${esc(p.image)}" alt="" draggable="false" />`;
   return `<span class="hc-cover" style="--t1:${p.tint[0]};--t2:${p.tint[1]}">${p.logo ? `<img src="${esc(p.logo)}" alt="" draggable="false" />` : icon(p.icon)}<b>${esc(p.title)}</b></span>`;
@@ -77,13 +79,12 @@ function renderIntro() {
     <p class="email-line">${icon('alternate_email')}<span>${esc(profile.email)}</span></p>
   </section>`;
 }
+// a project in a list, on the homepage and under "More projects": text only
 const projRow = (p, i) => `
         <li><a class="row link project-row" href="#/${slug(p)}" data-project="${i}">
-          ${projThumb(p)}
           <span class="row-main">
-            <span class="project-title-line"><b data-preview-anchor>${esc(p.title)}</b>${p.role ? `<span class="project-role">${esc(p.role)}</span>` : ''}</span>
+            <span class="project-title-line"><b data-preview-anchor>${esc(p.title)}</b></span>
             <small>${esc(p.blurb)}</small>
-            ${p.status || p.years ? `<span class="project-facts">${[p.status, p.years].filter(Boolean).map((value) => `<span>${esc(value)}</span>`).join('')}</span>` : ''}
           </span>
           ${icon('chevron_right', 'row-go')}
         </a></li>`;
@@ -91,7 +92,7 @@ function renderProjects() {
   return `
   <section class="sec" data-sec="projects">
     <header class="sec-head"><h2>Projects</h2>${profile.resume ? `<a class="pill ghost" data-act="download" href="${esc(profile.resume)}" download>${icon('download')}Download</a>` : ''}</header>
-    <ul class="list project-list">${projects.map(projRow).join('')}
+    <ul class="list project-list">${projects.map((p, i) => projRow(p, i)).join('')}
     </ul>
   </section>`;
 }
@@ -149,10 +150,26 @@ function projectStory(p) {
       ${para('Finish with where it stands now and how people can try it, follow along, or get in touch.')}
     </div>`;
 }
+// Where an enlarged video sits: centred, and never wider than its own recording, so it stays sharp.
+const ENLARGED_MAX = 800;
+function enlargedBox(video) {
+  const vw = innerWidth, vh = innerHeight, ar = (video.videoWidth || 16) / (video.videoHeight || 9);
+  let w = Math.min(vw * 0.86, video.videoWidth || 640, ENLARGED_MAX), hgt = w / ar;
+  if (hgt > vh * 0.82) { hgt = vh * 0.82; w = hgt * ar; }
+  return { left: (vw - w) / 2, top: (vh - hgt) / 2, width: w, height: hgt };
+}
 // Lift a video out of the page into a large centred view (and back), the same way the hero video does.
-function liftVideo(video, home) {
+// A tilted home passes its angle, so the video straightens as it grows and tilts back as it lands.
+// `links` is a set of buttons to copy into the top left of the large view.
+function liftVideo(video, home, { angle, links, onClose } = {}) {
   if (document.querySelector('.pp-video-stage')) return;
-  const r = home.getBoundingClientRect();
+  const spotOf = () => {
+    const b = home.getBoundingClientRect();
+    if (!angle) return { left: b.left, top: b.top, width: b.width, height: b.height };
+    const width = home.offsetWidth, height = home.offsetHeight;
+    return { left: b.left + (b.width - width) / 2, top: b.top + (b.height - height) / 2, width, height, rotation: angle() };
+  };
+  const r = spotOf();
   const backdrop = document.createElement('div');
   backdrop.className = 'pp-video-backdrop';
   const stage = document.createElement('div');
@@ -174,38 +191,38 @@ function liftVideo(video, home) {
   bar.append(play, shrink);
   const spot = document.createComment('video');
   video.replaceWith(spot);
-  stage.append(video, bar);
+  stage.append(video, ...(links ? [links.cloneNode(true)] : []), bar);
   document.body.append(backdrop, stage);
   home.classList.add('is-lifted');
-  Object.assign(stage.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '6px' });
-  const target = () => {
-    const vw = innerWidth, vh = innerHeight, ar = (video.videoWidth || 16) / (video.videoHeight || 9);
-    let w = Math.min(vw * 0.86, 1400), hgt = w / ar;
-    if (hgt > vh * 0.82) { hgt = vh * 0.82; w = hgt * ar; }
-    return { left: (vw - w) / 2, top: (vh - hgt) / 2, width: w, height: hgt };
-  };
+  gsap.set(stage, { ...r, borderRadius: 6 });
+  const target = () => enlargedBox(video);
   gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' });
-  gsap.to(stage, { ...target(), borderRadius: 18, duration: reduceMotion() ? 0 : 0.6, ease: 'expo.out' });
+  gsap.to(stage, { ...target(), rotation: 0, borderRadius: 18, duration: reduceMotion() ? 0 : 0.6, ease: 'expo.out' });
   let closing = false;
   const onResize = () => { if (!closing) gsap.set(stage, target()); };
-  const close = () => {
-    if (closing) return;
+  const unwire = () => {
     closing = true;
     removeEventListener('keydown', onKey);
     removeEventListener('resize', onResize);
     video.removeEventListener('play', sync); video.removeEventListener('pause', sync);
-    const back = home.getBoundingClientRect();
+  };
+  const finish = () => {
+    spot.replaceWith(video);
+    if (!onClose && video.paused) video.play().catch(() => {});
+    stage.remove(); backdrop.remove();
+    home.classList.remove('is-lifted');
+    if (onClose) onClose(); else home.focus?.({ preventScroll: true });
+  };
+  // going to another page while it's open: put it straight back
+  stage._putAway = () => { unwire(); gsap.killTweensOf([stage, backdrop]); finish(); };
+  const close = () => {
+    if (closing) return;
+    unwire();
     gsap.to(backdrop, { opacity: 0, duration: 0.35, ease: 'power2.out' });
     gsap.to(stage, {
-      left: back.left, top: back.top, width: back.width, height: back.height, borderRadius: 6,
+      ...spotOf(), borderRadius: 6,
       duration: reduceMotion() ? 0 : 0.5, ease: 'expo.inOut',
-      onComplete() {
-        spot.replaceWith(video);
-        if (video.paused) video.play().catch(() => {});
-        stage.remove(); backdrop.remove();
-        home.classList.remove('is-lifted');
-        home.focus?.({ preventScroll: true });
-      },
+      onComplete: finish,
     });
   };
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
@@ -256,14 +273,14 @@ function initStoryClips(root) {
     });
   });
 }
-// Hero: logo/mark starts in the frame and crossfades to the project image when one exists.
+// Hero: the project's video or picture; its logo/mark only when it has neither.
 function projHero(p) {
-  const mark = p.logo
+  const mark = p.video || p.image ? '' : p.logo
     ? `<img class="pp-hero-logo" src="${esc(p.logo)}" alt="" draggable="false" />`
     : `<span class="pp-hero-mark" style="--t1:${p.tint[0]};--t2:${p.tint[1]}">${icon(p.icon)}</span>`;
   // a project video, when there is one, plays in the frame in place of the still image
   const shot = p.video
-    ? `<video class="pp-hero-shot" src="${esc(p.video)}" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nopictureinpicture nodownload" aria-label="${esc(p.title)} demo video"></video>`
+    ? `<video class="pp-hero-shot" src="${esc(p.video)}"${p.poster ? ` poster="${esc(p.poster)}"` : ''} autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nopictureinpicture nodownload" aria-label="${esc(p.title)} demo video"></video>`
     : p.image
     ? `<img class="pp-hero-shot" src="${esc(p.image)}" alt="${esc(p.title)}" draggable="false" />`
     : '';
@@ -271,7 +288,7 @@ function projHero(p) {
     <button type="button" class="pp-video-btn" data-video-play aria-label="Pause video" title="Pause">${icon('pause')}</button>
     <button type="button" class="pp-video-btn" data-video-expand aria-label="Enlarge video" title="Enlarge">${icon('open_in_full')}</button>
   </span>` : '';
-  return `<figure class="pp-hero${p.image || p.video ? ' has-shot' : ''}${p.video ? ' has-video' : ''}"><span class="pp-hero-media">${mark}${shot}${controls}</span></figure>`;
+  return `<figure class="pp-hero${p.image || p.video ? ' has-shot' : ''}${p.video ? ' has-video' : ''}"${p.videoRatio ? ` style="aspect-ratio:${p.videoRatio}"` : ''}><span class="pp-hero-media">${mark}${shot}${p.videoIcon ? `<img class="pp-video-icon" src="${esc(p.videoIcon)}" alt="" draggable="false" />` : ''}${controls}</span></figure>`;
 }
 // A project's hero video: play/pause, and an enlarged view that grows out of the frame.
 function initHeroVideo(root) {
@@ -291,12 +308,7 @@ function initHeroVideo(root) {
   playBtn.addEventListener('click', (e) => { e.stopPropagation(); video.paused ? video.play() : video.pause(); });
 
   let open = null;
-  const target = () => {
-    const vw = innerWidth, vh = innerHeight, ar = (video.videoWidth || 16) / (video.videoHeight || 9);
-    let w = Math.min(vw * 0.86, 1400), hgt = w / ar;
-    if (hgt > vh * 0.82) { hgt = vh * 0.82; w = hgt * ar; }
-    return { left: (vw - w) / 2, top: (vh - hgt) / 2, width: w, height: hgt };
-  };
+  const target = () => enlargedBox(video);
   const close = () => {
     if (!open || open.closing) return;
     open.closing = true;
@@ -366,13 +378,21 @@ function renderProjectPage(i) {
   const others = projects.map((q, j) => (j === i ? '' : projRow(q, j))).join('');
   return `
   <section class="sec intro" data-sec="about">
+    ${projHero(p)}
     <h1 class="headline big pp-title"><span>${esc(p.title)}.</span> <span class="muted">${esc(p.blurb)}</span></h1>
     ${p.meta ? `<p class="pp-meta">${esc(p.meta)}</p>` : ''}
-    ${projHero(p)}
     ${projectBody(p)}
   </section>
   ${others ? `<section class="sec" data-sec="projects"><header class="sec-head"><h2>More projects</h2></header><ul class="list project-list">${others}</ul></section>` : ''}
   ${renderFooter()}`;
+}
+// A gallery video's View Project and X buttons: links once the clip has a `project` / `x` address
+// in content.js, plain buttons that do nothing until then.
+function clipLink(url, className, label, inner) {
+  const page = projects.findIndex((p) => url === `#/${slug(p)}`); // one of this site's project pages
+  return url
+    ? `<a class="pp-video-btn ${className}" href="${esc(url)}"${/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : ''}${page >= 0 ? ` data-project="${page}"` : ''} aria-label="${esc(label)}">${inner}</a>`
+    : `<button type="button" class="pp-video-btn ${className}" aria-label="${esc(label)}">${inner}</button>`;
 }
 function renderGallery() {
   return `
@@ -382,13 +402,20 @@ function renderGallery() {
       <button type="button" class="pill ghost" data-shuffle-gallery>${icon('shuffle')}Random</button>
     </header>
     <div class="masonry-grid">
-      ${gallery.map((photo) => `
-        <button class="masonry-photo" type="button" aria-label="View photo by ${esc(photo.credit)}">
+      ${gallery.map((clip) => `
+        <div class="masonry-photo" role="group" aria-label="${esc(clip.label)}">
           <span class="masonry-media">
-            <img src="${esc(photo.src)}" width="${photo.width}" height="${photo.height}" alt="" loading="lazy" decoding="async">
-            <span class="masonry-credit" aria-hidden="true">${esc(photo.credit)}</span>
+            <video src="${esc(clip.src)}" poster="${esc(clip.poster)}" muted loop playsinline preload="none" disablepictureinpicture aria-label="${esc(clip.label)}"></video>
+            <span class="pp-video-controls clip-links">
+              ${clipLink(clip.project, 'clip-project', `View project: ${clip.label}`, 'View Project')}
+              ${clipLink(clip.x, 'clip-x', `${clip.label} on X`, BRANDS.x)}
+            </span>
+            <span class="pp-video-controls">
+              <button type="button" class="pp-video-btn" data-video-play aria-label="Play video" title="Play">${icon('play_arrow')}</button>
+              <button type="button" class="pp-video-btn" data-video-expand aria-label="Enlarge video" title="Enlarge">${icon('open_in_full')}</button>
+            </span>
           </span>
-        </button>`).join('')}
+        </div>`).join('')}
     </div>
   </section>`;
 }
@@ -407,10 +434,10 @@ function componentTile(c, tag = 'a') {
 function renderCardLab() {
   return `<section class="sec comps" data-sec="cards" aria-labelledby="home-components-heading">
     <header class="sec-head home-components-head" data-keep-preview="library">
-      <h2 id="home-components-heading" aria-description="${COMPONENTS.length} demos">React components<span class="home-components-count" aria-hidden="true">${COMPONENTS.length}</span></h2>
-      <a class="home-components-all" href="#/components" data-component="components" aria-label="View all React components"><span>View all</span>${icon('arrow_forward')}</a>
+      <h2 id="home-components-heading" aria-description="${COMPONENTS.length} demos">Cool React Components<span class="home-components-count" aria-hidden="true">${COMPONENTS.length}</span></h2>
+      <a class="home-components-all" href="#/components" data-component="components" aria-label="View all Cool React Components"><span>View all</span>${icon('arrow_forward')}</a>
     </header>
-    <div class="comp-grid">${COMPONENTS.slice().sort((a, b) => (b.added || '').localeCompare(a.added || '')).slice(0, 5).map((c) => componentTile(c)).join('')}</div>
+    <div class="comp-grid">${COMPONENTS.slice().sort((a, b) => (b.added || '').localeCompare(a.added || '')).map((c) => componentTile(c)).join('')}</div>
   </section>`;
 }
 
@@ -432,7 +459,7 @@ function renderHomeShelf() {
     <div class="home-shelf-stage" data-shelf-stage></div>
   </section>`;
 }
-const allSections = () => renderIntro() + renderProjects() + renderCardLab() + renderHomeShelf() + renderGallery() + renderFooter();
+const allSections = () => renderIntro() + renderProjects() + renderHomeShelf() + renderCardLab() + renderGallery() + renderFooter();
 
 // ---------------------------------------------------------------------------
 // Layout skeleton
@@ -469,7 +496,7 @@ const SEARCH_MARK = `<svg class="rail-mark rail-search" viewBox="0 0 24 24" aria
 const railTop = [
   { id: 'about', icon: null, tip: profile.name },
   { id: 'projects', icon: 'deployed_code', tip: 'Projects' },
-  { id: 'components', tip: 'React Components', markup: COMPONENTS_MARK },
+  { id: 'components', tip: 'Cool React Components', markup: COMPONENTS_MARK },
   { id: 'chat', markup: ROBOT, tip: 'jesseGPT' },
   { id: 'search', tip: 'Search', markup: SEARCH_MARK },
 ];
@@ -493,18 +520,23 @@ function buildShell() {
   page.innerHTML = `<div class="page-col home">${allSections()}</div><div class="page-col project-page" hidden></div>`;
 
   document.body.prepend(rail, page);
+  // the mouse is anywhere on the page's scrollbar: it grows and shows its arrows (see shell.css)
+  page.addEventListener('pointermove', (e) => page.classList.toggle('bar-hover', e.pointerType === 'mouse' && e.clientX >= page.getBoundingClientRect().left + page.clientWidth));
+  page.addEventListener('pointerleave', () => page.classList.remove('bar-hover'));
   agentPill = mountAgentPill();
   initGlass();
   const gallerySection = $('.home-gallery', page);
-  initGallery(gallerySection, page, gallery);
-  initHoverCard(page, '.list [data-project], .home-components-head', (picture, trigger) => {
+  initGallery(gallerySection, page, gallery, { icon, openVideo: liftVideo });
+  hoverCard = initHoverCard(page, '.list [data-project], .home-components-head[data-keep-preview]', (picture, trigger) => {
     if (trigger.hasAttribute('data-project')) {
-      picture.innerHTML = projCover(projects[trigger.dataset.project]);
+      const p = projects[trigger.dataset.project];
+      if (p.video) picture.style.setProperty('--ar', p.videoRatio || '16 / 9');
+      picture.innerHTML = projCover(p);
       return;
     }
-    // the real component library, live, in grid view, shrunk down to fit the card
+    // the real component library, live, shrunk down to fit the card
     picture.classList.add('hc-live');
-    picture.innerHTML = '<iframe class="hc-page" src="./?view=grid&preview=1#/components" tabindex="-1" aria-hidden="true" loading="eager"></iframe>';
+    picture.innerHTML = '<iframe class="hc-page" src="./?preview=1#/components" tabindex="-1" aria-hidden="true" loading="eager"></iframe>';
     const fit = () => { const f = picture.querySelector('.hc-page'); if (f && picture.offsetWidth) f.style.transform = `scale(${picture.offsetWidth / 1440})`; };
     requestAnimationFrame(fit);
     addEventListener('resize', fit);
@@ -557,7 +589,7 @@ function buildShell() {
   chatPane('chat', 'jesseGPT', `<span class="msg-ava">${ROBOT}</span>`, `
     <div class="chat-log" id="chat-log" aria-live="polite"></div>
     <div class="chat-suggest" id="chat-suggest">
-      ${['What do you work on?', 'Tell me about Calliper', 'How can I reach you?'].map((s) => `<button class="s-chip">${esc(s)}</button>`).join('')}
+      ${chatSuggestions.map((s) => `<button type="button" class="s-chip" data-ask="${esc(s)}">${icon('subdirectory_arrow_right')}<span>${esc(s)}</span></button>`).join('')}
     </div>
     ${sidebarComposer('chat', 'Ask anything about my work…')}`);
   const preview = (stage, id) => renderComponentPreview(stage, id, 30);
@@ -638,7 +670,7 @@ function park(section) {
 }
 function buildShelf() {
   shelfBuilding ??= (async () => {
-    const { initBookshelf3D } = await import('./bookshelf3d.js?v=books3d68');
+    const { initBookshelf3D } = await import('./bookshelf3d.js?v=books3d70');
     const wrap = document.createElement('div');
     wrap.innerHTML = renderBookshelf();
     const section = wrap.firstElementChild;
@@ -671,13 +703,14 @@ function mountHomeShelf() {
   const section = document.querySelector('.home-shelf');
   if (!section || /[?&]preview=1\b/.test(location.search)) return;
   let control = null, visible = false;
+  const bookTick = hoverSound('portfolio/sounds/book-tick.wav');
   // built straight away (not when scrolled to), so the books are already standing when you reach them
   let tries = 0;
   // (Re)build the 3D shelf. The browser can drop a page's 3D drawing surface when too many are open
   // (other WebGL components) or after a GPU hiccup; the shelf then goes blank, so rebuild it.
-  const build = () => import('./bookshelf3d.js?v=books3d68').then(({ initBookshelf3D }) => {
+  const build = () => import('./bookshelf3d.js?v=books3d70').then(({ initBookshelf3D }) => {
         control = initBookshelf3D(section, {
-          books, slugOf: bookSlug, bookPx: 1, fillWidth: true, flush: true, noEnter: true,
+          books, slugOf: bookSlug, onHover: bookTick, bookPx: 1, fillWidth: true, flush: true, noEnter: true, groupLabels: false,
           // the canvas reaches past the column as far as the page allows, so a pulled-out book isn't cut off
           bleed: (stage) => {
             const fpEl = $('#fullpage'), fp = fpEl.getBoundingClientRect(), col = section.getBoundingClientRect();
@@ -764,6 +797,18 @@ function fitBookSquare(root) {
   }
 }
 
+// three more books from the shelf, as cards: the front cover with its title under it
+function renderMoreBooks(book) {
+  const picks = (moreBooks[bookSlug(book)] || []).map((slug) => books.find((b) => bookSlug(b) === slug)).filter(Boolean);
+  if (!picks.length) return '';
+  return `<section class="sec more-books" aria-labelledby="more-books-heading">
+    <header class="sec-head"><h2 id="more-books-heading">More books</h2></header>
+    <div class="book-cards">${picks.map((b) => `<a class="book-card" href="#/bookshelf/${esc(bookSlug(b))}" data-book="${esc(bookSlug(b))}" aria-label="${esc(b.title)} by ${esc(b.author)}">
+      <span class="book-card-cover"><img src="${esc(b.coverArt)}" alt="" draggable="false" /></span>
+      <span class="book-card-title">${esc(b.title)}</span>
+    </a>`).join('')}</div>
+  </section>`;
+}
 function renderBookPage(book) {
   const cover = book.coverArt
     ? `<img class="book-hero-art" src="${esc(book.coverArt)}" alt="Cover of ${esc(book.title)}" draggable="false" />`
@@ -781,6 +826,7 @@ function renderBookPage(book) {
     </dl>
     <div class="pp-about">${(book.about || [book.blurb]).map((t) => `<p>${esc(t)}</p>`).join('')}</div>
   </section>
+  ${renderMoreBooks(book)}
   ${renderFooter()}`;
 }
 // the labs on the home page and on a component page share their settings: rebuild
@@ -841,67 +887,68 @@ const cardWatch = new IntersectionObserver((entries) => {
 function fillCards(scope) {
   scope.querySelectorAll('.comp-card').forEach((card) => { if (!card.dataset.filled) cardWatch.observe(card); });
 }
-let pageIndex = null, homeScroll = 0, agentPill = null;
-let pendingMorph = null; // { rect, project } captured from the clicked favicon
+let pageIndex = null, homeScroll = 0, agentPill = null, removeSectionPill = null;
+let pendingMorph = null; // { rect, project, card } captured from the clicked project: its hover preview, or its icon
+let hoverCard = null; // the hover previews, which hand over the one that was clicked
+// each project video's first frame, loaded ahead so an opening project always has a picture
+const posters = new Map(projects.filter((p) => p.poster).map((p) => { const img = new Image(); img.src = p.poster; return [p.poster, img]; }));
 let compCameFrom = 'components'; // where a component page's back arrow leads
 let pendingCompMorph = null; // the clicked component card's preview rect
 let pendingBookMorph = null; // cover rect captured from the clicked shelf book
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Fly the favicon from its list position into the project hero, then reveal the page image.
-function morphProjectHero(fromRect, hero, project) {
+// Keep playing the hover preview's own video as the page's hero, so nothing has to load again.
+function adoptHeroVideo(root, video) {
+  const fresh = $('video.pp-hero-shot', root);
+  if (!fresh || !video || video.getAttribute('src') !== fresh.getAttribute('src')) return;
+  for (const { name, value } of [...fresh.attributes]) if (name !== 'src') video.setAttribute(name, value);
+  fresh.replaceWith(video);
+  video.play().catch(() => {});
+}
+// Grow the hover preview (or, without one, the project's icon spot) into the page's hero.
+// The flying card shows the hero's own video or picture all the way, so there's nothing to swap when it lands.
+function morphProjectHero({ rect: fromRect, card }, hero, project) {
   document.querySelectorAll('.project-morph').forEach((el) => el.remove());
-  if (!hero || !fromRect?.width || reduceMotion()) {
+  const dest = hero?.getBoundingClientRect();
+  if (!dest?.width || !fromRect?.width || reduceMotion()) {
     hero?.classList.add('ready');
     return Promise.resolve();
   }
-  const dest = hero.getBoundingClientRect();
-  if (!dest.width) {
-    hero.classList.add('ready');
-    return Promise.resolve();
-  }
-
-  hero.classList.remove('ready');
   hero.classList.add('morphing');
 
   const flyer = document.createElement('div');
   flyer.className = 'project-morph';
   flyer.setAttribute('aria-hidden', 'true');
-  const logo = project.logo
-    ? `<img class="project-morph-logo" src="${esc(project.logo)}" alt="" draggable="false" />`
-    : `<span class="project-morph-mark" style="--t1:${project.tint[0]};--t2:${project.tint[1]}">${icon(project.icon)}</span>`;
-  const shot = project.image
-    ? `<img class="project-morph-shot" src="${esc(project.image)}" alt="" draggable="false" />`
-    : '';
-  flyer.innerHTML = `<span class="project-morph-media">${logo}${shot}</span>`;
+  const shot = $('.pp-hero-shot', hero);
+  let paint = () => {};
+  if (shot) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const poster = project.poster ? posters.get(project.poster) : null;
+    paint = () => {
+      const live = shot.tagName === 'VIDEO' ? shot.readyState >= 2 : shot.complete;
+      const src = live ? shot : poster?.complete ? poster : null;
+      const w = src?.videoWidth || src?.naturalWidth, h = src?.videoHeight || src?.naturalHeight;
+      if (!w || !h) return;
+      const k = Math.min(1, 1280 / w), cw = Math.round(w * k), ch = Math.round(h * k);
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+      ctx.drawImage(src, 0, 0, cw, ch);
+    };
+    paint();
+    flyer.append(canvas);
+  } else {
+    flyer.innerHTML = $('.pp-hero-media', hero).outerHTML; // no picture yet: the hero's icon tile
+  }
   document.body.append(flyer);
 
-  const sx = fromRect.width / dest.width;
-  const sy = fromRect.height / dest.height;
   gsap.set(flyer, {
-    position: 'fixed',
-    left: dest.left,
-    top: dest.top,
-    width: dest.width,
-    height: dest.height,
-    borderRadius: 12,
-    x: fromRect.left - dest.left,
-    y: fromRect.top - dest.top,
-    scaleX: sx,
-    scaleY: sy,
-    transformOrigin: '0 0',
-    transformPerspective: 1100,
-    force3D: true,
-    zIndex: 80,
-    overflow: 'hidden',
-    pointerEvents: 'none',
-    boxShadow: '0 10px 40px rgba(0,0,0,.28)',
+    x: fromRect.left, y: fromRect.top, width: fromRect.width, height: fromRect.height,
+    rotation: card?.tilt || 0, borderRadius: 9, opacity: card ? 1 : 0,
+    transformPerspective: 1100, boxShadow: '0 8px 30px rgba(0,0,0,.18)',
   });
-  gsap.set(flyer.querySelector('.project-morph-shot'), { opacity: 0 });
-
   return new Promise((resolve) => {
     const tl = gsap.timeline({
-      defaults: { ease: 'power3.inOut' },
+      onUpdate: paint,
       onComplete() {
         hero.classList.remove('morphing');
         hero.classList.add('ready');
@@ -909,23 +956,12 @@ function morphProjectHero(fromRect, hero, project) {
         resolve();
       },
     });
-    // Expand with a soft perspective tilt, then settle flat — like the reference.
-    tl.to(flyer, {
-      x: 0,
-      y: 0,
-      scaleX: 1,
-      scaleY: 1,
-      borderRadius: 16,
-      rotateY: -14,
-      duration: 0.55,
-      ease: 'power3.out',
-    }, 0);
-    tl.to(flyer, { rotateY: 0, duration: 0.28, ease: 'power2.out' }, 0.38);
-    if (project.image) {
-      tl.to(flyer.querySelector('.project-morph-shot'), { opacity: 1, duration: 0.28, ease: 'power1.out' }, 0.28);
-      tl.to(flyer.querySelector('.project-morph-logo, .project-morph-mark'), { opacity: 0, duration: 0.22, ease: 'power1.in' }, 0.32);
-    }
-    tl.to(flyer, { boxShadow: '0 0 0 rgba(0,0,0,0)', duration: 0.2 }, 0.5);
+    if (!card) tl.to(flyer, { opacity: 1, duration: 0.12, ease: 'none' }, 0);
+    // grow with a soft perspective tilt, then settle flat
+    tl.to(flyer, { x: dest.left, y: dest.top, width: dest.width, height: dest.height, rotation: 0, borderRadius: 16, duration: 0.6, ease: 'power3.out' }, 0);
+    tl.to(flyer, { rotateY: -6, duration: 0.22, ease: 'sine.out' }, 0);
+    tl.to(flyer, { rotateY: 0, duration: 0.5, ease: 'power2.inOut' }, 0.22);
+    tl.to(flyer, { boxShadow: '0 0 0 rgba(0,0,0,0)', duration: 0.24 }, 0.5);
   });
 }
 
@@ -1082,7 +1118,9 @@ function showPage(i, push = true) {
     return;
   }
   const fp = $('#fullpage'), home = $('.page-col.home'), proj = $('.page-col.project-page');
+  document.querySelector('.pp-video-stage')?._putAway?.();
   proj._closeHeroVideo?.(); proj._closeHeroVideo = null;
+  removeSectionPill?.(); removeSectionPill = null;
   const component = componentForPage(i);
   if (inlineComposer) {
     const current = pops.comp.isOpen() ? chatComposers.comp : inlineComposer.controller;
@@ -1130,7 +1168,7 @@ function showPage(i, push = true) {
       componentVisits[i] = Date.now();
       store.set('lab-component-visits', JSON.stringify(componentVisits));
     }
-  } else if (typeof i === 'number') { proj.innerHTML = renderProjectPage(i); initHeroVideo(proj); initStoryClips(proj); }
+  } else if (typeof i === 'number') { proj.innerHTML = renderProjectPage(i); adoptHeroVideo(proj, pendingMorph?.card?.video); initHeroVideo(proj); initStoryClips(proj); }
   else initHomeLabs();
   home.hidden = i !== null;
   proj.hidden = i === null;
@@ -1141,13 +1179,17 @@ function showPage(i, push = true) {
   pendingBookMorph = null;
   const compMorph = pendingCompMorph;
   pendingCompMorph = null;
-  shown.classList.remove('enter');
+  shown.classList.remove('enter', 'project-entering');
+  shown.style.animation = '';
   cardsHoldUntil = performance.now() + (reduceMotion() ? 0 : 380);
   void shown.offsetWidth; // restart the entrance
   if (morph && typeof i === 'number') {
     shown.classList.add('enter', 'project-entering');
+    // hold the page still, at its top, so the hero is measured exactly where it will be
+    shown.style.animation = 'none';
+    fp.scrollTo({ top: 0, behavior: 'instant' });
     const hero = $('.pp-hero', proj);
-    morphProjectHero(morph.rect, hero, projects[i]).then(() => shown.classList.remove('project-entering'));
+    morphProjectHero(morph, hero, projects[i]).then(() => { if (hero?.isConnected) shown.classList.remove('enter', 'project-entering'); });
   } else if (book && bookMorph) {
     shown.classList.add('enter', 'book-entering');
     morphBookCover(bookMorph, $('.book-hero-art', proj)).then(() => {
@@ -1162,6 +1204,9 @@ function showPage(i, push = true) {
     shown.classList.add('enter');
   }
   fp.scrollTop = i === null ? homeScroll : 0;
+  if (typeof i === 'number' && projects[i].sectionPill) {
+    removeSectionPill = mountSectionPill(fp, { title: projects[i].title, headings: [...proj.querySelectorAll('.pp-story h3')] });
+  }
   if (book) fitBookSquare(proj);
   if (push) {
     const url = i === null ? location.pathname + location.search
@@ -1186,14 +1231,14 @@ function showPage(i, push = true) {
 const body = document.body;
 const root = document.documentElement;
 
-// Navy (dark) or light. Theme button toggles on click — no picker popup.
+// Dark (charcoal), navy or light. The theme button steps through them on click — no picker popup.
 const THEMES = [
-  { id: 'navy', label: 'Navy', icon: 'dark_mode', base: 'dark', skin: 'dos' },
+  { id: 'night', label: 'Dark', icon: 'dark_mode', base: 'dark', skin: 'night' },
+  { id: 'navy', label: 'Navy', icon: 'bedtime', base: 'dark', skin: 'dos' },
   { id: 'light', label: 'Light', icon: 'light_mode', base: 'light', skin: null },
 ];
 const themeOf = (id) => {
-  // older builds stored dark/black; both map to navy now
-  if (id === 'dark' || id === 'black') return THEMES.find((t) => t.id === 'navy');
+  // older builds stored dark/black; anything unknown gets the first theme, dark
   return THEMES.find((t) => t.id === id) || THEMES[0];
 };
 function setTheme(id) {
@@ -1731,9 +1776,11 @@ function initSearch(dialog) {
 
 function openProject(i, fromEl) {
   closePops();
+  const card = hoverCard?.take();
+  const clip = fromEl?.closest?.('.pp-video-stage, .masonry-photo'); // a gallery video grows into the page
   const thumb = fromEl?.querySelector?.('.thumb') || fromEl?.closest?.('[data-project]')?.querySelector('.thumb');
-  if (thumb && typeof i === 'number') {
-    pendingMorph = { rect: thumb.getBoundingClientRect(), project: projects[i] };
+  if ((card || thumb || clip) && typeof i === 'number') {
+    pendingMorph = { rect: card?.rect || (thumb || clip).getBoundingClientRect(), project: projects[i], card };
   }
   showPage(i);
 }
@@ -1760,8 +1807,6 @@ function wire() {
     if (comp) {
       e.preventDefault(); closePops();
       const id = comp.dataset.component;
-      // "View all" opens the library in grid view
-      if (comp.matches('.home-components-all')) { try { localStorage.setItem('bp-wide', '1'); } catch {} }
       // the back arrow returns to wherever you opened the component from, home included (at the same scroll spot)
       if (id === 'components' && comp.matches('.cx-back') && compCameFrom === 'home') { showPage(null); return; }
       if (id !== 'components') compCameFrom = pageIndex === null ? 'home' : 'components';
@@ -1773,7 +1818,11 @@ function wire() {
     if (shelfBack) { e.preventDefault(); closePops(); showPage('bookshelf'); return; }
     const bookLink = e.target.closest('[data-book]');
     if (bookLink) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // open it in a new tab, as usual
       e.preventDefault();
+      // a book card's cover flies up to become the next page's cover
+      const img = bookLink.querySelector('.book-card-cover img');
+      if (img) { const b = img.getBoundingClientRect(); pendingBookMorph = { left: b.left, top: b.top, width: b.width, height: b.height, src: img.currentSrc || img.src }; }
       const found = books.find((b) => bookSlug(b) === bookLink.dataset.book);
       if (found) { closePops(); showPage(bookPageId(found)); }
       return;
@@ -1789,7 +1838,7 @@ function wire() {
     const dl = e.target.closest('[data-act="download"]');
     if (dl) checkDownload(e, dl);
   });
-  $('#chat-suggest').addEventListener('click', (e) => { const c = e.target.closest('.s-chip'); if (c) sendChat(c.textContent); });
+  $('#chat-suggest').addEventListener('click', (e) => { const c = e.target.closest('.s-chip'); if (c) sendChat(c.dataset.ask); });
   // the browser's back and forward buttons move between home and project pages
   document.addEventListener('keydown', (e) => {
     const card = e.target.closest?.('.comp-card, .sec-link');
@@ -1837,7 +1886,7 @@ function wire() {
 
 buildShell();
 wire();
-setTheme(store.get('glade-theme') || 'navy');
+setTheme(store.get('glade-theme') || 'night');
 initColorPicker();
 setActive('about');
 if (projectFromHash() !== null) showPage(projectFromHash(), false); // a shared link to a project page

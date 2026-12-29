@@ -1,34 +1,20 @@
 import { gsap } from './vendor/gsap.js';
-import { escapeClose } from './complab.js';
 
-const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+// where each tile sits, as shares of the width; made for wide videos
 const arrangements = [
   [
-    { x: .39, width: .25, offset: 0 },
-    { x: .035, width: .56, offset: .055, afterFirst: true },
-    { x: .64, width: .32, offset: -.08, afterFirst: true },
+    { x: .01, width: .56, offset: 0 },
+    { x: .605, width: .385, offset: .05 },
+    { x: .26, width: .53, offset: .035, afterFirst: true },
   ],
   [
-    { x: .045, width: .33, offset: 0 },
-    { x: .43, width: .53, offset: .07 },
-    { x: .10, width: .25, offset: .085, afterFirst: true },
+    { x: .01, width: .475, offset: 0 },
+    { x: .525, width: .465, offset: .06 },
+    { x: .20, width: .48, offset: .08, afterFirst: true },
   ],
 ];
 
-function tileGeometry(tile) {
-  const bounds = tile.getBoundingClientRect();
-  const scale = Number(gsap.getProperty(tile, 'scaleX'));
-  return {
-    bounds, scale,
-    centerX: bounds.left + bounds.width / 2,
-    centerY: bounds.top + bounds.height / 2,
-    width: parseFloat(tile.style.width) * scale,
-    height: parseFloat(tile.style.height) * scale,
-    angle: Number(gsap.getProperty(tile, 'rotation')),
-  };
-}
-
-export function initGallery(section, page, photos) {
+export function initGallery(section, page, photos, { icon, openVideo }) {
   const grid = section.querySelector('.masonry-grid');
   const tiles = [...grid.children];
   const pool = tiles.map((tile, index) => ({ tile, photo: photos[index] }));
@@ -138,110 +124,41 @@ export function initGallery(section, page, photos) {
     tiles.forEach((tile) => reveal.observe(tile));
   }
 
-  const dialog = document.createElement('dialog');
-  dialog.className = 'gallery-lightbox';
-  dialog.setAttribute('aria-label', 'Gallery photo');
-  dialog.innerHTML = `
-    <figure>
-      <div class="gallery-photo-frame">
-        <button type="button" class="icon-only gallery-close close-with-esc" aria-label="Close photo" aria-keyshortcuts="Escape" autofocus>${escapeClose}</button>
-        <button type="button" class="gallery-prev" aria-label="Previous photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 6 8l4 4" /></svg></button>
-        <img alt="">
-        <button type="button" class="gallery-next" aria-label="Next photo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg></button>
-      </div>
-      <figcaption><a target="_blank" rel="noopener"></a></figcaption>
-    </figure>`;
-  document.body.append(dialog);
-  const image = dialog.querySelector('img');
-  const credit = dialog.querySelector('a');
-  const caption = credit.parentElement;
-  let index = 0;
+  // videos only load and play while they're on screen, and a paused one stays paused
+  const inView = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
+    const video = target.querySelector('video');
+    if (!video) return; // it's open in the full screen view
+    if (!isIntersecting) video.pause();
+    else if (!motion.matches && !target.hasAttribute('data-user-paused')) video.play().catch(() => {});
+  }), { root: page, threshold: .1 });
 
-  function show(next, { tile, direction = 0 } = {}) {
-    if (dialog.hasAttribute('data-closing')) return;
-    const origin = tile && !motion.matches ? tileGeometry(tile) : null;
-    gsap.killTweensOf([image, caption]);
-    gsap.set([image, caption], { clearProps: 'transform,opacity' });
-    index = (next + order.length) % order.length;
-    const { photo } = order[index];
-    dialog.style.setProperty('--photo-width', `${photo.width}px`);
-    dialog.style.setProperty('--photo-ratio', photo.width / photo.height);
-    image.src = photo.src;
-    image.alt = photo.alt || `Photo by ${photo.credit}`;
-    credit.textContent = photo.credit;
-    credit.href = photo.url;
-    if (!dialog.open) {
-      if (!motion.matches) gsap.set(dialog, { '--gallery-scrim': 0 });
-      dialog.showModal();
-      if (!motion.matches) {
-        const dim = Number(getComputedStyle(dialog).getPropertyValue('--gallery-dim'));
-        gsap.to(dialog, { '--gallery-scrim': dim, duration: .32, ease: 'power2.out' });
-      }
-    }
-    if (motion.matches) return;
-
-    const target = image.getBoundingClientRect();
-    const from = origin && target.width && target.height ? {
-      x: origin.centerX - target.left - target.width / 2,
-      y: origin.centerY - target.top - target.height / 2,
-      scale: origin.width / target.width,
-      rotation: origin.angle,
-      opacity: .85,
-    } : { x: direction * 22, y: direction ? 0 : 18, scale: .96, opacity: 0 };
-    gsap.fromTo(image, from, {
-      x: 0, y: 0, scale: 1, rotation: 0, opacity: 1,
-      duration: origin ? .48 : .28, ease: 'power3.out', clearProps: 'transform,opacity',
+  tiles.forEach((tile) => {
+    const video = tile.querySelector('video');
+    const play = tile.querySelector('[data-video-play]');
+    const expand = tile.querySelector('[data-video-expand]');
+    const sync = () => {
+      play.innerHTML = icon(video.paused ? 'play_arrow' : 'pause');
+      play.title = video.paused ? 'Play' : 'Pause';
+      play.setAttribute('aria-label', `${play.title} video`);
+    };
+    sync();
+    video.addEventListener('play', sync);
+    video.addEventListener('pause', sync);
+    play.addEventListener('click', (event) => {
+      event.stopPropagation();
+      tile.toggleAttribute('data-user-paused', !video.paused);
+      if (video.paused) video.play().catch(() => {}); else video.pause();
     });
-    gsap.fromTo(caption, { opacity: 0, y: 5 }, {
-      opacity: 1, y: 0, delay: origin ? .18 : .08, duration: .22,
-      clearProps: 'transform,opacity',
+    // the button, or anywhere else on the video, opens it large
+    tile.addEventListener('click', (event) => {
+      if (swapping || event.target.closest('.clip-links')) return;
+      openVideo(video, tile, {
+        links: tile.querySelector('.clip-links'),
+        angle: () => Number(gsap.getProperty(tile, 'rotation')),
+        onClose() { tile.toggleAttribute('data-user-paused', video.paused); expand.focus({ preventScroll: true }); },
+      });
+      if (!tile.hasAttribute('data-user-paused')) video.play().catch(() => {}); // opened before it had started
     });
-  }
-
-  function close() {
-    if (!dialog.open || dialog.hasAttribute('data-closing')) return;
-    if (motion.matches) { dialog.close(); return; }
-
-    dialog.setAttribute('data-closing', '');
-    gsap.killTweensOf([dialog, image, caption]);
-    const thumbnail = tileGeometry(order[index].tile);
-    const current = image.getBoundingClientRect();
-    const hasVisibleThumbnail = image.offsetWidth && overlaps(thumbnail.bounds, page.getBoundingClientRect());
-    const target = hasVisibleThumbnail ? {
-      x: thumbnail.centerX - current.left - current.width / 2 + Number(gsap.getProperty(image, 'x')),
-      y: thumbnail.centerY - current.top - current.height / 2 + Number(gsap.getProperty(image, 'y')),
-      scale: thumbnail.width / image.offsetWidth,
-      rotation: thumbnail.angle,
-      opacity: .65,
-    } : { scale: .94, opacity: 0 };
-
-    gsap.to(image, { ...target, duration: .36, ease: 'power2.inOut' });
-    gsap.to(caption, { opacity: 0, duration: .16 });
-    gsap.to(dialog, {
-      '--gallery-scrim': 0, duration: .36, ease: 'power2.inOut',
-      onComplete() {
-        dialog.close();
-        dialog.removeAttribute('data-closing');
-        dialog.style.removeProperty('--gallery-scrim');
-      },
-    });
-  }
-
-  tiles.forEach((tile) => tile.addEventListener('click', () => {
-    show(order.findIndex((entry) => entry.tile === tile), { tile });
-  }));
-  dialog.querySelector('.gallery-close').addEventListener('click', close);
-  const step = (direction) => show(index + direction, { direction });
-  dialog.querySelector('.gallery-prev').addEventListener('click', () => step(-1));
-  dialog.querySelector('.gallery-next').addEventListener('click', () => step(1));
-  dialog.addEventListener('click', (event) => {
-    if (!event.target.closest('img, figcaption, button')) close();
-  });
-  dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
-  dialog.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      event.preventDefault();
-      step(event.key === 'ArrowLeft' ? -1 : 1);
-    }
+    inView.observe(tile);
   });
 }

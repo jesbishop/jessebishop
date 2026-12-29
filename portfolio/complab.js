@@ -6,8 +6,9 @@
 
 export const COMPONENTS = [
   { id: 'holo-card', name: 'Holo Card', category: 'Components', added: '2026-10-20', desc: 'Collectible trading card with a holographic foil and glitter that sparkles as it tilts. Ask the AI for any card; the style never changes.' },
-  { id: 'crosshair', name: 'Crosshair', category: 'Micro', added: '2026-11-05', desc: 'Crosshair cursor with live coordinates that locks onto links and buttons and measures them.' },
-  { id: 'radial-pop-out', name: 'Radial Pop-out', category: 'Media', added: '2026-11-10', desc: 'A cover card that bursts a ring of photos out from behind it on hover. Each one springs into place with a tilt, and the stack leans toward the pointer.' },
+  // taken out of the library (their code stays in crosshair.js and popout.js in case one comes back)
+  // { id: 'crosshair', name: 'Crosshair', category: 'Micro', added: '2026-11-05', desc: 'Crosshair cursor with live coordinates that locks onto links and buttons and measures them.' },
+  // { id: 'radial-pop-out', name: 'Radial Pop-out', category: 'Media', added: '2026-11-10', desc: 'A cover card that bursts a ring of photos out from behind it on hover. Each one springs into place with a tilt, and the stack leans toward the pointer.' },
   { id: 'flaming-dollar', name: 'Flaming Dollar', category: 'Effects', added: '2026-11-10', desc: 'A dollar bill seen through a thermal camera, over a landscape painting. Hover and it catches fire: the heat climbs to 451°F, flames rise off the bill, and your pointer leaves warm marks that slowly cool.' },
   ...KIT.map(({ id, name, category, added, desc }) => ({ id, name, category, added, desc })),
 ];

@@ -24,12 +24,9 @@ How to fill it in:
 - Résumé: the Download button next to Projects
 
 ### Projects
-- **Calliper** (Founder, 2025 to now, remote, coming soon): captures any product online as a 3D model
-  and blueprint. Paste a product page or upload photos, confirm measurements, and get a GLB you can
-  orbit in a studio view.
 - **Scobe** (Founder, 2026 to now, remote, coming soon): code, design system and live browsers
   together on one canvas.
-- **React Components library** (this site): 50+ interactive components that visitors can reshape
+- **Cool React Components library** (this site): interactive components that visitors can reshape
   by typing what they want into a prompt box; the AI changes the component and adds sliders to
   fine-tune it, and the result can be copied into your own project.
 
@@ -132,12 +129,6 @@ Q: How do you know when something is finished?
 A:
 
 ## Your work
-
-Q: What does Calliper do, in your own words, and who is it for?
-A:
-
-Q: What was the hardest problem in building Calliper?
-A:
 
 Q: What does Scobe do, in your own words, and who is it for?
 A:

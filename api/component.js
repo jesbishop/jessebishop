@@ -1,7 +1,7 @@
 import { KIT_IDS } from '../portfolio/kit/index.js';
 import { editComponent, cleanSvg } from '../cardgen.mjs';
 
-const COMPONENTS = ['holo-card', 'crosshair', 'radial-pop-out', 'flaming-dollar', 'build', ...KIT_IDS];
+const COMPONENTS = ['holo-card', 'flaming-dollar', 'build', ...KIT_IDS];
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
     images: images.map((image) => ({ name: name(image, 'Image'), type: image.type, data: image.data })),
     code: list(b.context?.code, 3).filter((item) => typeof item?.text === 'string')
       .map((item) => ({ name: name(item, 'Code snippet'), text: item.text.slice(0, 12000) })),
-    components: [...new Set(list(b.context?.components, 2))].filter((id) => ['holo-card', 'crosshair', 'radial-pop-out', 'flaming-dollar', ...KIT_IDS].includes(id)),
+    components: [...new Set(list(b.context?.components, 2))].filter((id) => ['holo-card', 'flaming-dollar', ...KIT_IDS].includes(id)),
   };
 
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');

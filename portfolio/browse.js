@@ -3,7 +3,6 @@
 // and says how many were found; the menus are the same Claude-style menus the labs use.
 import { COMPONENTS, esc, ic, escapeClose } from './complab.js';
 import { playDitherWave } from './ditherWave.js';
-import { gsap } from './vendor/gsap.js';
 export { playDitherWave };
 
 const CATEGORIES = ['All Components', 'Favorites', ...new Set(COMPONENTS.map((c) => c.category))];
@@ -142,10 +141,9 @@ export function playDither(el, dir = 'in') {
 }
 
 export function renderBrowse() {
-  return `<section class="sec browse" aria-label="Components">
-    <div class="bp-top"><div class="bp-top-slot"></div>
-      <div class="bp-view" role="group" aria-label="Layout"><button type="button" data-view="list" aria-pressed="true" aria-label="List view" title="List view">${ic('view_agenda')}</button><button type="button" data-view="grid" aria-pressed="false" aria-label="Grid view" title="Grid view">${ic('grid_view')}</button></div></div>
-    <header class="cx-head bp-head"><h1>React Components</h1>
+  return `<section class="sec browse is-wide" aria-label="Components">
+    <div class="bp-top"><div class="bp-top-slot"></div></div>
+    <header class="cx-head bp-head"><h1>Cool React Components</h1>
       <p class="bp-intro">A small library of React components you can bend any way you like. Type what you want into a component's prompt box and the AI changes it, from a new look to a whole new behaviour, then fine-tune it with the sliders. Copy the result for your own project when it feels right.</p>
       <p class="bp-count">${COMPONENTS.length} components</p></header>
     <div class="bp-bar">
@@ -164,7 +162,9 @@ export function initBrowse(section, { cardHTML, fill }) {
   const $ = (q) => section.querySelector(q);
   const input = $('.bp-search input'), clear = $('.bp-clear'), grid = $('.bp-grid'), count = $('.bp-count'), empty = $('.bp-empty');
   const cat = $('[data-bp="cat"]'), sort = $('[data-bp="sort"]');
-  const view = $('.bp-view'), slot = $('.bp-top-slot'), catField = cat.closest('.bp-field'), catHome = catField.parentElement, searchField = input.closest('.bp-find'), sortField = sort.closest('.bp-field');
+  // the menus and the search live in the bar at the top of the page
+  $('.bp-top-slot').append(cat.closest('.bp-field'), sort.closest('.bp-field'), input.closest('.bp-find'));
+  $('.bp-bar').remove();
 
   function render() {
     const q = input.value.trim().toLowerCase();
@@ -185,8 +185,7 @@ export function initBrowse(section, { cardHTML, fill }) {
   // cards are dealt into columns one by one, left to right, so every sort reads across the rows
   let cards = [], cols = 0;
   function layout() {
-    const w = grid.clientWidth, wide = section.classList.contains('is-wide');
-    const n = Math.max(1, wide ? Math.floor((w + 8) / (300 + 8)) : (innerWidth <= 500 ? 1 : 2));
+    const n = Math.max(1, Math.floor((grid.clientWidth + 8) / (300 + 8)));
     if (n === cols) return;
     cols = n;
     const lanes = Array.from({ length: n }, () => { const d = document.createElement('div'); d.className = 'bp-col'; return d; });
@@ -206,42 +205,10 @@ export function initBrowse(section, { cardHTML, fill }) {
     clearQuery();
   });
   cat.addEventListener('change', render);
-  // grid view: the library fills the screen and a top bar holds the category menu and this toggle
-  function setGrid(on) {
-    section.classList.toggle('is-wide', on);
-    view.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.view === 'grid') === on)));
-    // the search field and category menu move up into the bar, and back again
-    if (on) slot.append(catField, sortField, searchField);
-    else catHome.append(searchField, catField, sortField);
-    try { localStorage.setItem('bp-wide', on ? '1' : ''); } catch {}
-    layout();
-  }
-  // switching views: the old layout fades down, the new one settles in card by card
-  let switching = null;
-  function switchView(on) {
-    if (on === section.classList.contains('is-wide') || switching) return;
-    const parts = [section.querySelector('.bp-top-slot'), $('.bp-bar'), $('.bp-head'), grid];
-    // the switch answers at once; the page catches up behind it
-    view.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String((x.dataset.view === 'grid') === on)));
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setGrid(on); return; }
-    switching = gsap.timeline({ onComplete: () => { switching = null; gsap.set(parts, { clearProps: 'transform,opacity,visibility' }); } })
-      .to(parts, { autoAlpha: 0, y: 6, duration: 0.16, ease: 'power2.in' })
-      .add(() => {
-        setGrid(on);
-        gsap.set(parts, { y: 0 });
-        gsap.set(cards, { autoAlpha: 0, y: 18, scale: 0.98 });
-        gsap.set(parts, { autoAlpha: 1 });
-      })
-      .fromTo(parts.slice(0, 3), { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.32, ease: 'power3.out', clearProps: 'transform' })
-      .to(cards, { autoAlpha: 1, y: 0, scale: 1, duration: 0.5, ease: 'power3.out', stagger: { each: 0.025, from: 'start' }, clearProps: 'transform,opacity,visibility' }, '<');
-  }
-  view.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) switchView(b.dataset.view === 'grid'); });
-  let saved = /[?&]view=grid\b/.test(location.search); try { saved = saved || localStorage.getItem('bp-wide') === '1'; } catch {}
-  setGrid(saved);
   sort.addEventListener('change', render);
   initFind();
   render();
-  // the grid view's top bar shrinks a little once the page is scrolled
+  // the top bar shrinks a little once the page is scrolled
   const onScroll = (e) => { if (!section.isConnected) return; const t = e.target.scrollingElement || e.target; if (t.contains?.(section) || t === document) section.classList.toggle('shrunk', (t.scrollTop || 0) > 8); };
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
 

@@ -28,6 +28,7 @@ const types = {
   '.jpeg': 'image/jpeg',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.wav': 'audio/wav',
 };
 
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
@@ -91,7 +92,7 @@ async function componentApi(req, res) {
   let b;
   try { b = JSON.parse(body || '{}'); } catch { return json(res, 400, { error: 'Bad request' }); }
   if (!b || typeof b !== 'object') return json(res, 400, { error: 'Bad request' });
-  const component = ['holo-card', 'crosshair', 'radial-pop-out', 'flaming-dollar', 'build', ...KIT_IDS].includes(b.component) ? b.component : null;
+  const component = ['holo-card', 'flaming-dollar', 'build', ...KIT_IDS].includes(b.component) ? b.component : null;
   const prompt = String(b.prompt || '').trim().slice(0, 600);
   if (!component) return json(res, 400, { error: 'Unknown component' });
   if (!prompt) return json(res, 400, { error: 'Describe the change you want' });
@@ -106,7 +107,7 @@ async function componentApi(req, res) {
     images: images.map((image) => ({ name: name(image, 'Image'), type: image.type, data: image.data })),
     code: list(b.context?.code, 3).filter((item) => typeof item?.text === 'string')
       .map((item) => ({ name: name(item, 'Code snippet'), text: item.text.slice(0, 12000) })),
-    components: [...new Set(list(b.context?.components, 2))].filter((id) => ['holo-card', 'crosshair', 'radial-pop-out', 'flaming-dollar', ...KIT_IDS].includes(id)),
+    components: [...new Set(list(b.context?.components, 2))].filter((id) => ['holo-card', 'flaming-dollar', ...KIT_IDS].includes(id)),
   };
   // the answer streams as one JSON event per line: thinking, steps and code progress, then done or error
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });

@@ -8,12 +8,13 @@ export function initHoverCard(area, selector, renderCover) {
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let active = null;
+  let clicked = null; // the preview that was open when a row was clicked, for take()
 
-  function hide() {
+  function hide(keepPlaying = false) {
     if (!active) return;
     const { picture } = active;
     active = null;
-    picture.querySelectorAll('video').forEach((video) => {
+    if (keepPlaying !== true) picture.querySelectorAll('video').forEach((video) => {
       video.pause();
       try { video.currentTime = 0; } catch { /* ignore seek errors */ }
     });
@@ -72,23 +73,42 @@ export function initHoverCard(area, selector, renderCover) {
     });
   }
 
+  // the icons don't open the preview
+  const onIcon = (event) => event.target.closest('.thumb.logo');
+
   area.addEventListener('pointerover', (event) => {
     if (event.pointerType === 'touch') return;
-    // logo-only hover: no overhead preview (Scobe / Caliper favicons)
-    if (event.target.closest('.thumb.logo')) { hide(); return; }
+    if (onIcon(event)) { hide(); return; }
     show(event.target.closest(selector), event);
   });
   area.addEventListener('pointermove', (event) => {
     if (!active || event.pointerType === 'touch') return;
-    if (event.target.closest('.thumb.logo')) { hide(); return; }
+    if (onIcon(event)) { hide(); return; }
     position(active, event);
   });
   area.addEventListener('pointerleave', hide);
   area.addEventListener('focusin', (event) => {
     if (event.target.matches(':focus-visible')) show(event.target.closest(selector));
   });
-  area.addEventListener('focusout', hide);
-  area.addEventListener('click', hide);
+  // only a preview opened by the keyboard closes with focus; clicking moves focus too, and the click needs its preview
+  area.addEventListener('focusout', () => { if (active?.keyboard) hide(); });
+  area.addEventListener('click', (event) => {
+    clicked = null;
+    const row = event.target.closest('[data-project]');
+    if (!row || row !== active?.row) { hide(); return; }
+    // measure the card before it starts to close; its box is tilted, so undo that to get its real size
+    const { picture } = active;
+    const box = picture.getBoundingClientRect();
+    const tilt = parseFloat(getComputedStyle(picture).rotate) || 0;
+    const a = Math.abs(tilt) * Math.PI / 180, w = picture.offsetWidth, h = picture.offsetHeight;
+    const scale = box.width / (w * Math.cos(a) + h * Math.sin(a));
+    const width = w * scale, height = h * scale;
+    clicked = {
+      picture, tilt, video: picture.querySelector('video'),
+      rect: { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height },
+    };
+    hide(true);
+  });
   area.addEventListener('scroll', () => {
     if (!active?.keyboard) { hide(); return; }
     const rect = active.anchor.getBoundingClientRect();
@@ -98,4 +118,14 @@ export function initHoverCard(area, selector, renderCover) {
   addEventListener('resize', hide);
   addEventListener('popstate', hide);
   addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+
+  // hand the clicked preview (its place, tilt and playing video) to the project page's entrance
+  return {
+    take() {
+      const card = clicked;
+      clicked = null;
+      card?.picture.remove();
+      return card;
+    },
+  };
 }
