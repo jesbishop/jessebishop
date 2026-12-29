@@ -2349,13 +2349,6 @@ a.cx-back[data-component]:hover, a.cx-back[data-bookshelf-back]:hover { backgrou
 .home-shelf { margin-top: 8px; }
 .home-shelf-stage { position: relative; overflow: visible; margin-inline: 0; margin-top: -8px; } /* tucks the canvas's empty top under the heading */
 .home-shelf-stage .shelf-canvas { display: block; }
-/* the books as plain covers, for browsers where the 3D shelf can't run */
-.shelf-covers { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 10px; padding: 14px 0 4px; }
-.shelf-cover { display: block; border-radius: 3px; transition: transform .25s var(--s-ease); }
-.shelf-cover img { display: block; height: 104px; width: auto; border-radius: 3px; }
-.shelf-cover:hover { transform: translateY(-4px); }
-.shelf-cover:focus-visible { outline: 2px solid var(--s-accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .shelf-cover { transition: none; } }
 
 /* the homepage shelf's canvas reaches 100px past the column on both sides, so hovered books aren't clipped */
 .home-shelf-stage { overflow: hidden !important; } /* no sideways scrollbar; the canvas itself reaches past the column */

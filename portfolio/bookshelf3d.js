@@ -2,6 +2,7 @@
 // Rest pose shows page edges, like a close photograph of standing books.
 // Hover turns a volume the other way so its front cover faces the camera.
 import * as THREE from './vendor/three/three.module.js';
+import { createCssRenderer } from './shelfcss.js?v=2';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -348,15 +349,17 @@ function rowSpan(items, gap) {
 // `onHover`: called with the book each time the mouse moves onto a different one;
 // `bookPx`: a fixed height for the tallest book (a smaller, in-page shelf whose height follows its books);
 // `edge`: how far in from the left the books start
-export function initBookshelf3D(host, { books, slugOf, onOpen, onHover, bookPx = 0, edge = 32, flush = false, fillWidth = false, bleed = 0, noEnter = false, groupLabels = true }) {
+export function initBookshelf3D(host, { books, slugOf, onOpen, onHover, bookPx = 0, edge = 32, flush = false, fillWidth = false, bleed = 0, noEnter = false, groupLabels = true, plain3d = false }) {
   let curBleed = 0, fillScale = 1, refits = 0;
   const stage = host.querySelector('[data-shelf-stage]') || host;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // some browsers and graphics cards refuse the high quality surface, so ask again for a plainer one
+  // Some browsers refuse WebGL. The shelf stays 3D there too: it asks for a lighter surface, then draws
+  // the same scene with CSS 3D instead (`plain3d` goes straight to that).
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); }
-  catch { renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' }); }
+  const tryGL = (options) => { try { return new THREE.WebGLRenderer({ alpha: true, ...options }); } catch { return null; } };
+  if (!plain3d) renderer = tryGL({ antialias: true, powerPreference: 'high-performance' }) || tryGL({ antialias: false, powerPreference: 'low-power' });
+  renderer ||= createCssRenderer();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

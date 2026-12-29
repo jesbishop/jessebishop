@@ -671,7 +671,7 @@ function park(section) {
 }
 function buildShelf() {
   shelfBuilding ??= (async () => {
-    const { initBookshelf3D } = await import('./bookshelf3d.js?v=books3d71');
+    const { initBookshelf3D } = await import('./bookshelf3d.js?v=books3d73');
     const wrap = document.createElement('div');
     wrap.innerHTML = renderBookshelf();
     const section = wrap.firstElementChild;
@@ -706,20 +706,13 @@ function mountHomeShelf() {
   let control = null, visible = false;
   const bookTick = hoverSound('portfolio/sounds/book-tick.wav');
   // built straight away (not when scrolled to), so the books are already standing when you reach them
-  let tries = 0, building = false, retry = 0;
-  const stage = section.querySelector('[data-shelf-stage]');
-  // Without 3D (switched off, or the browser has blocked it after a graphics hiccup) the books are
-  // shown as their covers, which open the same book pages.
-  const showCovers = () => {
-    if (stage.querySelector('.shelf-covers')) return;
-    stage.removeAttribute('style'); // sizes left over from a 3D shelf that was lost
-    stage.innerHTML = `<div class="shelf-covers">${books.map((b) => `<a class="shelf-cover" href="#/bookshelf/${esc(bookSlug(b))}" data-book="${esc(bookSlug(b))}" aria-label="${esc(b.title)} by ${esc(b.author)}" title="${esc(b.title)}"><img src="${esc(b.coverArt)}" alt="" draggable="false" /></a>`).join('')}</div>`;
-  };
+  let tries = 0, lost = 0;
   // (Re)build the 3D shelf. The browser can drop a page's 3D drawing surface when too many are open
   // (other WebGL components) or after a GPU hiccup; the shelf then goes blank, so rebuild it.
-  const build = () => { if (building || control) return; building = true; clearTimeout(retry); return import('./bookshelf3d.js?v=books3d71').then(({ initBookshelf3D }) => {
+  // If that keeps happening, it's drawn with CSS 3D from then on, which the browser can't take away.
+  const build = () => import('./bookshelf3d.js?v=books3d73').then(({ initBookshelf3D }) => {
         control = initBookshelf3D(section, {
-          books, slugOf: bookSlug, onHover: bookTick, bookPx: 1, fillWidth: true, flush: true, noEnter: true, groupLabels: false,
+          books, slugOf: bookSlug, onHover: bookTick, bookPx: 1, fillWidth: true, flush: true, noEnter: true, groupLabels: false, plain3d: lost > 1,
           // the canvas reaches past the column as far as the page allows, so a pulled-out book isn't cut off
           bleed: (stage) => {
             const fpEl = $('#fullpage'), fp = fpEl.getBoundingClientRect(), col = section.getBoundingClientRect();
@@ -732,26 +725,21 @@ function mountHomeShelf() {
           // stop drawing the 3D shelf right away so the cover's flight gets every frame
           onOpen: (book, from) => { control?.pause?.(); pendingBookMorph = from || null; showPage(bookPageId(book)); },
         });
-        building = false;
         tries = 0;
-        stage.querySelector('.shelf-covers')?.remove(); // 3D is back
         section.hidden = false;
         const canvas = section.querySelector('canvas.shelf-canvas');
         canvas?.addEventListener('webglcontextlost', (ev) => {
           ev.preventDefault();
+          lost += 1;
           const old = control; control = null;
           setTimeout(() => { try { old?.(); } catch {} build(); }, 400);
         }, { once: true });
         // let it draw for a moment (shaders and covers get ready), then rest until it's on screen
         setTimeout(() => { if (!visible) control?.pause?.(); }, 2500);
       }).catch((err) => {
-        building = false;
         console.warn('shelf', err);
-        showCovers();
-        // 3D may only be away briefly: try a few more times, and again when the tab is next opened
-        if (++tries <= 3) retry = setTimeout(build, 1500 * tries);
-      }); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !control && tries > 3) build(); });
+        if (++tries <= 3) setTimeout(build, 1500 * tries); // its files may not have loaded: try again
+      });
   build();
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -1069,8 +1057,8 @@ function morphBookCover(from, art) {
         duration: 0.62,
         ease: 'power3.inOut',
         onUpdate() {
-          if (!art.isConnected) { flyer.remove(); return; } // the book was closed while its cover was still in the air
           const d = art.getBoundingClientRect();
+          if (!d.width) { flyer.remove(); return; } // the book was closed while its cover was still in the air
           const p = state.p;
           flyer.style.left = mix(from.left, d.left, p) + 'px';
           flyer.style.top = mix(from.top, d.top, p) + 'px';
@@ -1834,7 +1822,7 @@ function wire() {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // open it in a new tab, as usual
       e.preventDefault();
       // a book card's cover flies up to become the next page's cover
-      const img = bookLink.querySelector('.book-card-cover img') || (bookLink.matches('.shelf-cover') ? bookLink.querySelector('img') : null);
+      const img = bookLink.querySelector('.book-card-cover img');
       if (img) { const b = img.getBoundingClientRect(); pendingBookMorph = { left: b.left, top: b.top, width: b.width, height: b.height, src: img.currentSrc || img.src }; }
       const found = books.find((b) => bookSlug(b) === bookLink.dataset.book);
       if (found) { closePops(); showPage(bookPageId(found)); }
