@@ -448,22 +448,9 @@ export const books = [
   },
 ];
 
-// Random Gallery: the project videos and clips. Five show at a time, so keep at least ten here
-// for "Random" to bring in a completely new set. Add project: '#/scobe' and x: 'https://x.com/...' to a video to give
-// its View Project and X buttons somewhere to go.
-export const gallery = [
-  { src: 'portfolio/videos/scobe-hero.mp4', poster: 'portfolio/videos/scobe-hero.jpg', width: 1920, height: 1080, label: 'Scobe demo' },
-  { src: 'portfolio/videos/brand-dome-hero.mp4', poster: 'portfolio/videos/brand-dome-hero.jpg', width: 1920, height: 1016, label: 'Brand Dome demo', project: '#/brand-dome', x: 'https://x.com/jessebishop_/status/2137773386176852031' },
-  { src: 'portfolio/videos/scobe-canvas.mp4', poster: 'portfolio/videos/scobe-canvas.jpg', width: 640, height: 360, label: 'Scobe canvas clip' },
-  { src: 'portfolio/videos/scobe-snapshot.mp4', poster: 'portfolio/videos/scobe-snapshot.jpg', width: 640, height: 360, label: 'Scobe snapshot clip' },
-  { src: 'portfolio/videos/scobe-lumen.mp4', poster: 'portfolio/videos/scobe-lumen.jpg', width: 640, height: 360, label: 'Lumen Field clip' },
-  { src: 'portfolio/videos/scobe-atelier.mp4', poster: 'portfolio/videos/scobe-atelier.jpg', width: 640, height: 360, label: 'Atelier North clip' },
-  { src: 'portfolio/videos/placeholder-1.mp4', poster: 'portfolio/videos/placeholder-1.jpg', width: 640, height: 360, label: 'Scobe clip 1' },
-  { src: 'portfolio/videos/placeholder-2.mp4', poster: 'portfolio/videos/placeholder-2.jpg', width: 640, height: 360, label: 'Scobe clip 2' },
-  { src: 'portfolio/videos/placeholder-3.mp4', poster: 'portfolio/videos/placeholder-3.jpg', width: 640, height: 360, label: 'Scobe clip 3' },
-  { src: 'portfolio/videos/placeholder-4.mp4', poster: 'portfolio/videos/placeholder-4.jpg', width: 640, height: 360, label: 'Scobe clip 4' },
-  ...(drafts?.gallery || []),
-];
+// Random Gallery: hidden from the public site for now, so its videos are listed in content.private.js.
+// With none here, the section isn't shown at all.
+export const gallery = drafts?.gallery || [];
 
 // The questions offered when jesseGPT opens. Each should have an answer in about-me.md.
 export const chatSuggestions = [

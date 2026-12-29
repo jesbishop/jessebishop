@@ -1,6 +1,6 @@
 // Portfolio shell: icon rail, full-page portfolio, and a resizable side drawer
 // for the AI chat (stub), search and project pages. Plus light/dark theme.
-import { profile, projects, gallery, pages, books, moreBooks, chatSuggestions } from './content.js?v=books3d97';
+import { profile, projects, gallery, pages, books, moreBooks, chatSuggestions } from './content.js?v=books3d98';
 import { ask } from './chat.js';
 import { initGlass } from './glass.js';
 import { initSidebarPane } from './glasspop.js';
@@ -395,6 +395,7 @@ function clipLink(url, className, label, inner) {
     : `<button type="button" class="pp-video-btn ${className}" aria-label="${esc(label)}">${inner}</button>`;
 }
 function renderGallery() {
+  if (!gallery.length) return '';
   return `
   <section class="home-gallery" aria-labelledby="gallery-heading">
     <header class="sec-head">
@@ -526,7 +527,7 @@ function buildShell() {
   agentPill = mountAgentPill();
   initGlass();
   const gallerySection = $('.home-gallery', page);
-  initGallery(gallerySection, page, gallery, { icon, openVideo: liftVideo });
+  if (gallerySection) initGallery(gallerySection, page, gallery, { icon, openVideo: liftVideo });
   hoverCard = initHoverCard(page, '.list [data-project], .home-components-head[data-keep-preview]', (picture, trigger) => {
     if (trigger.hasAttribute('data-project')) {
       const p = projects[trigger.dataset.project];
